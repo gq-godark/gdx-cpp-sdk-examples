@@ -75,6 +75,9 @@ public:
     /// Full place-order overload with the same options as WebSocket Place.
     /// Pass `std::nullopt` for quantity and set `options.quote_notional` for a
     /// quote-sized order. Exactly one must be set.
+    /// `client_order_id` travels inside the encrypted place body. A transport
+    /// failure before a definitive ack queries Get Order by that id.
+    /// Disconnect does not cancel resting orders.
     OrderAck place_order(const std::string& symbol, Side side, OrderType order_type,
         std::optional<std::string> quantity, std::optional<std::string> price,
         TimeInForce time_in_force, bool aon, std::optional<std::string> min_fill_size,
@@ -102,14 +105,15 @@ public:
     /// Live account margin via encrypted `POST /api/v1/account`.
     AccountMarginUpdate get_account();
 
-    /// Plaintext docs envelope `data` object from `GET /api/v1/orders/{id}`.
-    nlohmann::json get_order(const std::string& order_id);
+    /// Encrypted Get Order by venue id. Unknown ids and other accounts are both
+    /// `OrderError` `ORDER_NOT_FOUND`.
+    PrivateOrder get_order(const std::string& order_id);
 
-    /// Plaintext docs envelope `data` object from `GET /api/v1/orders?client_order_id=`.
-    nlohmann::json get_order_by_client_id(const std::string& client_order_id);
+    /// Encrypted Get Order with `client_order_id` set and venue `order_id` zero.
+    PrivateOrder get_order_by_client_id(const std::string& client_order_id);
 
-    /// Poll `get_order` until status ∈ {FILLED,CANCELLED,REJECTED}.
-    nlohmann::json await_terminal_status(const std::string& order_id, std::chrono::milliseconds timeout);
+    /// Poll `get_order` until status is filled, cancelled, or rejected.
+    PrivateOrder await_terminal_status(const std::string& order_id, std::chrono::milliseconds timeout);
 
     /// Fetch the authenticated user's profile from `GET /api/v1/auth/me`.
     MeProfile get_me();

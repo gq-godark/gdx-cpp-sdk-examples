@@ -311,7 +311,7 @@ All enums provide string conversion helpers via `to_string(...)`.
 
 Key-pair `connect()` calls `POST /api/v1/auth/token` and sends the REST `access_token` on the WebSocket login frame. It does not send `key_id:secret:passphrase`. Legacy `api_key` is still sent as-is.
 
-When `client_order_id` is set, registration runs only after a successful WebSocket place ack (`POST /api/v1/orders/_register_coid`, header correlation id as a decimal u128). The local map is written only after HTTP 200. A 400 is thrown back to the caller and the id is not stored. REST `place_order` does not register a client-order id; the edge arms place correlations only for WebSocket Place.
+When `client_order_id` is set, it is sealed inside the encrypted place. The sequencer owns the live mapping. There is no `POST /orders/_register_coid`. If the place outcome is unknown, query Get Order by that client id before retrying, then cancel the returned venue order id. Disconnect does not cancel resting orders.
 
 Note: the SDK enum includes additional order types for compatibility. Sample
 programs place post-only `LIMIT` orders only, priced from a live mark.
@@ -465,7 +465,7 @@ REST place / modify / cancel priced from a live mark.
 | Profile / balance | `get_me`, `get_balance`, `get_my_balance` |
 | Public market data | `get_funding_rates`, `get_open_interest`, `get_volume` |
 
-REST `mass_quote`, `batch_cancel`, and `batch_modify` send the same encrypted batches as the WebSocket client. REST place still does not call `_register_coid`.
+REST `mass_quote`, `batch_cancel`, and `batch_modify` send the same encrypted batches as the WebSocket client. REST place seals `client_order_id` inside the encrypted body. There is no `_register_coid`.
 
 ### Account info
 

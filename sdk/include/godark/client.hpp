@@ -227,10 +227,13 @@ public:
     /// `options.quote_notional` for quote-sized orders. Exactly one must be set.
     /// Also accepts AON, `min_fill_size`, and `expiry_time`.
     ///
-    /// When `client_order_id` is set, a successful ack is followed immediately
-    /// by `POST /api/v1/orders/_register_coid` using this place's header
-    /// correlation id (decimal u128). A non-2xx response is thrown. The edge
-    /// arms that correlation only for WebSocket Place.
+    /// `client_order_id`, when set, is sent inside the encrypted place body.
+    /// The sequencer owns the mapping. If this call times out or the connection
+    /// drops before a definitive ack, the client queries Get Order by that id.
+    /// A found order is returned. Confirmed absence throws `OrderError` with
+    /// `ORDER_NOT_FOUND` so the caller may retry the same id. If that query
+    /// fails, this throws `UnknownOutcome` and does not place again.
+    /// Disconnect does not cancel resting orders.
     OrderAck place_order(
         const std::string& symbol,
         Side side,
@@ -246,6 +249,16 @@ public:
         std::optional<std::string> client_order_id = std::nullopt);
 
     OrderAck cancel_order(const std::string& order_id, const std::string& symbol);
+
+    /// Encrypted Get Order by venue id. Unknown orders and orders owned by
+    /// another account both throw `OrderError` `ORDER_NOT_FOUND`.
+    PrivateOrder get_order(const std::string& order_id);
+
+    /// Encrypted Get Order with `client_order_id` set and venue `order_id` zero.
+    PrivateOrder get_order_by_client_id(const std::string& client_order_id);
+
+    /// Get Order by client id, then cancel the returned venue order id.
+    OrderAck cancel_order_by_client_id(const std::string& client_order_id, const std::string& symbol);
     OrderAck modify_order(const std::string& order_id,
                           const std::string& symbol,
                           std::optional<std::string> new_price = std::nullopt,

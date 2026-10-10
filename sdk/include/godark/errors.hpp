@@ -48,4 +48,12 @@ public:
     using Error::Error;
 };
 
+/// Place timed out or the connection dropped before a definitive ack, and a
+/// follow-up Get Order did not confirm whether the order exists.
+/// Do not retry the place until a later Get Order resolves it.
+class UnknownOutcome : public Error {
+public:
+    using Error::Error;
+};
+
 } // namespace godark

@@ -194,7 +194,7 @@ Sample programs place post-only `LIMIT` orders only, priced from a live mark.
 
 `PlaceOrderOptions` includes `peg_offset_bps`, `trigger_price`, `take_profit_price`, `stop_loss_price`, and `slippage_bps`. `slippage_bps` is only for `MARKET` and `STOP_MARKET`. `PEG` is not post-only. WebSocket place also accepts `aon`, `min_fill_size` (string), and `expiry_time`.
 
-Key-pair WebSocket login uses the REST `access_token` from `POST /api/v1/auth/token`, not `key_id:secret:passphrase`. A client-order id is registered only after a successful WebSocket place. The local map updates only on HTTP 200. A 400 is returned to the caller. REST place does not register the id.
+Key-pair WebSocket login uses the REST `access_token` from `POST /api/v1/auth/token`, not `key_id:secret:passphrase`. A client-order id is sealed inside the encrypted place. The sequencer owns the live mapping. There is no `POST /orders/_register_coid`. Query by that id before retrying an unknown place, then cancel the venue order id. Disconnect does not cancel resting orders.
 
 ## Errors
 
@@ -235,7 +235,7 @@ Use `GodarkRestClient::get_account()` for account margin / account info:
 | Profile / balance | `get_me`, `get_balance`, `get_my_balance` |
 | Public market data | `get_funding_rates`, `get_open_interest`, `get_volume` |
 
-REST exposes `mass_quote`, `batch_cancel`, and `batch_modify` as well as individual place / modify / cancel. Streaming updates stay on `GodarkClient`. REST place does not register a client-order id.
+REST exposes `mass_quote`, `batch_cancel`, and `batch_modify` as well as individual place / modify / cancel. Streaming updates stay on `GodarkClient`. REST place seals `client_order_id` inside the encrypted body.
 See `examples/full_trader_rest.cpp` for encrypted individual REST trading.
 
 ## Example files in this distribution

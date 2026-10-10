@@ -17,6 +17,40 @@ struct OrderAck {
     std::optional<std::string> error = std::nullopt;
 };
 
+/// Private order row from encrypted `GetOrderReply.order`.
+/// Status and sizes come from the sequencer row, not from an edge pointer.
+struct PrivateOrder {
+    std::string order_id;
+    uint64_t symbol_id = 0;
+    std::optional<Side> side = std::nullopt;
+    std::optional<OrderType> order_type = std::nullopt;
+    std::string price;
+    std::string quantity;
+    std::string filled_qty;
+    std::string remaining_qty;
+    std::optional<OrderStatus> order_status = std::nullopt;
+    std::optional<TimeInForce> time_in_force = std::nullopt;
+    uint32_t leverage = 0;
+    uint64_t timestamp = 0;
+    std::vector<uint8_t> correlation_id;
+    std::optional<uint64_t> expiry_time = std::nullopt;
+    bool reduce_only = false;
+    bool post_only = false;
+    std::optional<std::string> take_profit = std::nullopt;
+    std::optional<std::string> stop_loss = std::nullopt;
+    std::optional<TpslStatus> tpsl_status = std::nullopt;
+    std::optional<CloseReason> close_reason = std::nullopt;
+    std::optional<int32_t> peg_offset_bps = std::nullopt;
+    std::optional<std::string> trigger_price = std::nullopt;
+    std::optional<std::string> avg_fill_price = std::nullopt;
+    std::optional<CancelReason> cancel_reason = std::nullopt;
+    std::optional<uint32_t> reject_reason_code = std::nullopt;
+    std::optional<std::string> realized_pnl = std::nullopt;
+    std::optional<std::string> trading_fee = std::nullopt;
+    std::optional<uint64_t> terminal_timestamp = std::nullopt;
+    std::optional<std::string> client_order_id = std::nullopt;
+};
+
 /// Optional place-order flags mirrored from gdx-web / sequencer `PlaceOrderInput`.
 /// Prices and sizes are human decimal strings (e.g. `"67500.5"`), not floats.
 struct PlaceOrderOptions {

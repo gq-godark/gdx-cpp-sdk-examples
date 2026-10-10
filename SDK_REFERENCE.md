@@ -31,7 +31,7 @@ config.passphrase = "...";
 config.base_url   = "wss://api.godark-dex.com"; // optional override
 
 godark::GodarkClient client(config);
-client.connect(); // mints POST /api/v1/auth/token, logs in with access_token
+client.connect(); // signed API-key websocket login
 
 // sell_px is at least 500 above a live mark, snapped up to the 0.5 tick.
 const std::string sell_px = live_post_only_sell;
@@ -309,7 +309,7 @@ All enums provide string conversion helpers via `to_string(...)`.
 
 ### WebSocket login and client-order ids
 
-Key-pair `connect()` calls `POST /api/v1/auth/token` and sends the REST `access_token` on the WebSocket login frame. It does not send `key_id:secret:passphrase`. Legacy `api_key` is still sent as-is.
+Key-pair `connect()` signs the websocket login (`api_key`, passphrase, timestamp, HMAC-SHA256 of `{timestamp}GET/ws/v1`). Legacy `api_key` is still sent as-is when the key triple is absent.
 
 When `client_order_id` is set, it is sealed inside the encrypted place. The sequencer owns the live mapping. There is no `POST /orders/_register_coid`. If the place outcome is unknown, query Get Order by that client id before retrying, then cancel the returned venue order id. Disconnect does not cancel resting orders.
 

@@ -1,7 +1,9 @@
 #pragma once
 
+#include <cctype>
 #include <cstdint>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -19,6 +21,18 @@ struct OrderAck {
 
 /// Private order row from encrypted `GetOrderReply.order`.
 /// Status and sizes come from the sequencer row, not from an edge pointer.
+inline std::uint64_t parse_positive_decimal_id(const std::string& text) {
+    if (text.empty() || !std::isdigit(static_cast<unsigned char>(text.front()))) {
+        throw std::invalid_argument("invalid decimal id");
+    }
+    std::size_t consumed = 0;
+    unsigned long long value = std::stoull(text, &consumed, 10);
+    if (consumed != text.size()) {
+        throw std::invalid_argument("invalid decimal id");
+    }
+    return static_cast<std::uint64_t>(value);
+}
+
 struct PrivateOrder {
     std::string order_id;
     uint64_t symbol_id = 0;

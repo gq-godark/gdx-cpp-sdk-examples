@@ -23,7 +23,7 @@ config.passphrase = "...";
 config.base_url   = "wss://api.godark-dex.com"; // optional override
 
 godark::GodarkClient client(config);
-client.connect(); // REST access_token, then WebSocket login
+client.connect(); // signed key-pair WebSocket login
 
 // sell_px is at least 500 above a live mark, snapped up to the 0.5 tick.
 const std::string sell_px = live_post_only_sell;
@@ -194,7 +194,7 @@ Sample programs place post-only `LIMIT` orders only, priced from a live mark.
 
 `PlaceOrderOptions` includes `peg_offset_bps`, `trigger_price`, `take_profit_price`, `stop_loss_price`, and `slippage_bps`. `slippage_bps` is only for `MARKET` and `STOP_MARKET`. `PEG` is not post-only. WebSocket place also accepts `aon`, `min_fill_size` (string), and `expiry_time`.
 
-Key-pair WebSocket login uses the REST `access_token` from `POST /api/v1/auth/token`, not `key_id:secret:passphrase`. A client-order id is sealed inside the encrypted place. The sequencer owns the live mapping. There is no `POST /orders/_register_coid`. Query by that id before retrying an unknown place, then cancel the venue order id. Disconnect does not cancel resting orders.
+Key-pair WebSocket login signs `{timestamp}GET/ws/v1` with HMAC-SHA256 and sends `api_key`, passphrase, timestamp, and signature. It does not mint or use a REST access token. REST clients authenticate separately through `POST /api/v1/auth/token`. A client-order id is sealed inside the encrypted place. The sequencer owns the live mapping. There is no `POST /orders/_register_coid`. Query by that id before retrying an unknown place, then cancel the venue order id. Disconnect does not cancel resting orders.
 
 ## Errors
 

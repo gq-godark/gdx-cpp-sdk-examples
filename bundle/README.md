@@ -78,7 +78,7 @@ cmake --build build
 ./build/examples/quickstart
 ```
 
-See the repository `README.md` participant walkthrough: REST `POST /api/v1/auth/token`, WebSocket login with that `access_token` (not `key_id:secret:passphrase`), subscribe to `orders`, `positions`, `volume`, `open_interest`, `funding_rate` (unknown channel throws immediately; no trades or L2 on `/ws/v1`), string prices and sizes, then read a position and cancel.
+Key-pair WebSocket login signs `{timestamp}GET/ws/v1` with HMAC-SHA256 and sends `api_key`, passphrase, timestamp, and signature. It does not mint or use a REST access token. REST clients authenticate separately through `POST /api/v1/auth/token`. subscribe to `orders`, `positions`, `volume`, `open_interest`, `funding_rate` (unknown channel throws immediately; no trades or L2 on `/ws/v1`), string prices and sizes, then read a position and cancel.
 
 `slippage_bps` is only for `MARKET` and `STOP_MARKET`. `PEG` is not post-only. WebSocket place also accepts `aon`, `min_fill_size` (string), and `expiry_time`. A client-order id is sealed inside the encrypted place. The sequencer owns the live mapping. There is no `POST /orders/_register_coid`. Query by that id before retrying an unknown place, then cancel the venue order id.
 

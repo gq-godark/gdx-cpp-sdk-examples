@@ -1,8 +1,7 @@
 #pragma once
 
 // Live-mark helpers for the trading samples.
-// Order prices are derived here. GDX_LIVE_PRICE / GODARK_E2E_PRICE are ignored
-// so a stale override cannot cross the book.
+// An explicit live-price override is authoritative for isolated local E2E.
 
 #include "dotenv.hpp"
 
@@ -168,6 +167,13 @@ inline std::optional<SafeQuotes> quotes_from_mark_string(std::string_view mark) 
     __int128 denom = 0;
     if (!pow10_i128(scale, denom)) return std::nullopt;
     return quotes_from_twice_mark(2 * mant, denom);
+}
+
+inline std::optional<SafeQuotes> quotes_from_explicit_override() {
+    const std::string mark =
+        env_first({"GODARK_LIVE_PRICE", "GDX_LIVE_PRICE", "GODARK_E2E_PRICE", "GDX_E2E_PRICE"});
+    if (mark.empty()) return std::nullopt;
+    return quotes_from_mark_string(mark);
 }
 
 inline std::optional<SafeQuotes> quotes_from_notional_over_size(std::string_view notional,

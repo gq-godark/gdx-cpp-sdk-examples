@@ -37,8 +37,13 @@ int main() {
         }
 
         std::optional<godark_examples::SafeQuotes> quotes =
-            godark_examples::quotes_from_open_interest(client.get_open_interest(), symbol_id);
-        const char* source = "open_interest";
+            godark_examples::quotes_from_explicit_override();
+        const char* source = "explicit_override";
+        if (!quotes) {
+            quotes = godark_examples::quotes_from_open_interest(
+                client.get_open_interest(), symbol_id);
+            source = "open_interest";
+        }
 
         client.connect();
 

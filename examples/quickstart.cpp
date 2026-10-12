@@ -72,7 +72,9 @@ int main() {
         return 1;
     }
 
-    std::optional<godark_examples::SafeQuotes> quotes;
+    std::optional<godark_examples::SafeQuotes> quotes =
+        godark_examples::quotes_from_explicit_override();
+    if (quotes) godark_examples::print_quotes(*quotes, "explicit_override");
     try {
         godark::GodarkRestClient::Config probe_cfg;
         if (!key_id_env.empty()) {
@@ -82,18 +84,20 @@ int main() {
             if (!rest_base.empty()) probe_cfg.rest_base_url = rest_base;
         }
         godark::GodarkRestClient probe{probe_cfg};
-        if (auto from_oi = godark_examples::quotes_from_open_interest(
-                probe.get_open_interest(), symbol_id)) {
-            quotes = std::move(from_oi);
-            godark_examples::print_quotes(*quotes, "open_interest");
-        } else {
-            probe.connect();
-            if (auto from_pos = godark_examples::quotes_from_positions(
-                    probe.get_positions(), symbol_id)) {
-                quotes = std::move(from_pos);
-                godark_examples::print_quotes(*quotes, "positions_snapshot");
+        if (!quotes) {
+            if (auto from_oi = godark_examples::quotes_from_open_interest(
+                    probe.get_open_interest(), symbol_id)) {
+                quotes = std::move(from_oi);
+                godark_examples::print_quotes(*quotes, "open_interest");
+            } else {
+                probe.connect();
+                if (auto from_pos = godark_examples::quotes_from_positions(
+                        probe.get_positions(), symbol_id)) {
+                    quotes = std::move(from_pos);
+                    godark_examples::print_quotes(*quotes, "positions_snapshot");
+                }
+                probe.disconnect();
             }
-            probe.disconnect();
         }
     } catch (const std::exception& e) {
         std::cerr << "Live mark lookup failed: " << e.what() << "\n";

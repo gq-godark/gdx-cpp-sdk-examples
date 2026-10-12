@@ -75,6 +75,10 @@ Optional:
   login may still return `account` on the auth ack. Local stack account:
   `4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM`.
 - `GDX_HPKE_STATIC_PUBLIC_KEY` — sequencer HPKE static public key (64 hex). Required for **localnet/devnet** encrypted trading Aliases: `GDX_HPKE_STATIC_PUBKEY`, `GODARK_HPKE_STATIC_PUBLIC_KEY`, `VITE_GDX_HPKE_STATIC_PUBKEY`.
+- `GODARK_LIVE_PRICE` / `GDX_LIVE_PRICE` — explicit mark override for an
+  isolated live run. When set, trading samples use it before open-interest or
+  position-derived marks; use a current venue mark because oracle guards still
+  apply.
 - `GODARK_TLS_SKIP_VERIFY` — set to `1` / `true` for dev TLS on `wss://`.
 
 Legacy `GDX_*` names are accepted when the matching `GODARK_*` key is unset.

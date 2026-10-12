@@ -8,7 +8,7 @@ It includes:
 - a simple **`.env`** workflow (no shell `export` required)
 
 The vendored `sdk/` is rebuilt and parity-checked against upstream
-[`gq-godark/gdx-cpp-sdk`](https://github.com/gq-godark/gdx-cpp-sdk) on every CI
+[`gq-godark/gdx-cpp-sdk`](https://gitlab.prod-env.goquant.io/godark/gdx-cpp-sdk) on every CI
 run; the exact upstream commit is recorded in `sdk/UPSTREAM_REF`. System deps
 (`boost`, `openssl`, `protobuf`, `nlohmann-json`) install from apt or vcpkg as
 usual — only the `godark` SDK itself comes entirely from this repo.
@@ -104,7 +104,7 @@ differs.
 ### From a released ZIP (recommended for MMs)
 
 Download the latest `gdx-cpp-sdk-vX.Y.Z-build.N.zip` from the
-[Releases tab](https://github.com/gq-godark/gdx-cpp-sdk-examples/releases) and
+[Releases tab](https://gitlab.prod-env.goquant.io/godark/gdx-cpp-sdk-examples/-/releases) and
 unzip it. The archive already contains a prebuilt `sdk/lib/libgodark.a`, vendored
 headers, the CMake package config, the examples, and `README.md` +
 `SDK_REFERENCE.md` at the archive root.
@@ -123,7 +123,7 @@ The top-level `CMakeLists.txt` prepends `sdk/` to `CMAKE_PREFIX_PATH` and runs
 ### From a git clone (development)
 
 ```bash
-git clone https://github.com/gq-godark/gdx-cpp-sdk-examples
+git clone https://gitlab.prod-env.goquant.io/godark/gdx-cpp-sdk-examples.git
 cd gdx-cpp-sdk-examples
 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j

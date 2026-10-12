@@ -231,7 +231,7 @@ Use `GodarkRestClient::get_account()` for account margin / account info:
 | Individual orders | `place_order`, `modify_order`, `cancel_order`, `cancel_order_by_client_id` |
 | Batches | `mass_quote`, `batch_cancel`, `batch_modify` |
 | Order reads | `get_order`, `get_order_by_client_id`, `await_terminal_status` |
-| Account state | `get_account`, `get_open_orders`, `get_positions`, `get_leverage`, `update_leverage` |
+| Account state | `get_account`, `get_open_orders`, `get_positions`, `update_leverage`; current edge leverage reads are unsupported (`GET /api/v1/leverage` is 405) |
 | Profile / balance | `get_me`, `get_balance`, `get_my_balance` (browser-session routes; API keys are refused on current edge) |
 | Public market data | `get_funding_rates`, `get_open_interest`, `get_volume` |
 

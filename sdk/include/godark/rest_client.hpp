@@ -29,13 +29,17 @@ class RestTransport;
 class GODARK_API GodarkRestClient {
 public:
     struct Config {
-        /// Either `legacy_api_key` OR (`api_key_id` + `api_secret` + `passphrase`).
+        /// Either `legacy_api_key` (opaque WebSocket-style token; cannot sign REST)
+        /// OR (`api_key_id` + `api_secret` + `passphrase`). Protected REST requires
+        /// the key triple. Each request is HMAC-signed; there is no access token.
         std::optional<std::string> legacy_api_key;
         std::optional<std::string> api_key_id;
         std::optional<std::string> api_secret;
         std::optional<std::string> passphrase;
         std::optional<std::string> rest_base_url;
-        /// Fallback Solana account pubkey when auth/JWT omits `account`.
+        /// Solana account pubkey (base58). The edge binds the API key to an
+        /// account and does not return one. Required for `connect()`. Local
+        /// stack account: `4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM`.
         std::optional<std::string> account;
         /// Deprecated UUID-era alias, used only when `account` is unset.
         std::optional<std::string> user_uuid;
@@ -61,6 +65,7 @@ public:
     [[nodiscard]] std::optional<std::string> account() const;
     /// Deprecated compatibility alias for [`account()`].
     [[nodiscard]] std::optional<std::string> user_uuid() const;
+    /// Always empty. The edge does not issue a REST access token or scope.
     [[nodiscard]] std::optional<std::string> token_scope() const;
 
     void connect();
@@ -115,7 +120,9 @@ public:
     /// Poll `get_order` until status is filled, cancelled, or rejected.
     PrivateOrder await_terminal_status(const std::string& order_id, std::chrono::milliseconds timeout);
 
-    /// Fetch the authenticated user's profile from `GET /api/v1/auth/me`.
+    /// `GET /api/v1/auth/me`. Current gdx-core accepts a browser session cookie
+    /// on this route and refuses API-key signatures. Prefer [`account()`] and
+    /// [`get_account()`].
     MeProfile get_me();
 
     /// Fetch on-chain balance snapshot for `owner` (Solana base58 wallet pubkey).

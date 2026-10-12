@@ -38,7 +38,7 @@ int main() {
     try {
         godark::GodarkRestClient client{cfg};
 
-        std::cout << "connecting (REST auth/token) rest=" << rest_base << "\n";
+        std::cout << "connecting (HMAC-signed REST) rest=" << rest_base << "\n";
         client.connect();
 
         auto positions = client.get_positions();

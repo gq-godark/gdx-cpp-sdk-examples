@@ -54,8 +54,7 @@ int main() {
         godark_examples::print_quotes(*quotes, source);
 
         if (auto uid = client.account()) {
-            std::cout << "identity account=" << *uid
-                      << " scope=" << client.token_scope().value_or("") << "\n";
+            std::cout << "identity account=" << *uid << "\n";
         }
 
         const auto open_orders = client.get_open_orders();

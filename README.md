@@ -70,9 +70,10 @@ Required keys:
 Optional:
 
 - `GODARK_EDGE_URL` — override the edge URL (default: public testnet `wss://api.godark-dex.com` via the SDK Testnet environment preset). The SDK derives the REST host from this same URL.
-- `GODARK_ACCOUNT` — canonical Solana account pubkey override for local
-  fixtures; normal authentication returns the account automatically through
-  `client.account()`.
+- `GODARK_ACCOUNT` — Solana account pubkey. Required for REST: the edge
+  resolves the account from the API key and does not return it. WebSocket
+  login may still return `account` on the auth ack. Local stack account:
+  `4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM`.
 - `GDX_HPKE_STATIC_PUBLIC_KEY` — sequencer HPKE static public key (64 hex). Required for **localnet/devnet** encrypted trading Aliases: `GDX_HPKE_STATIC_PUBKEY`, `GODARK_HPKE_STATIC_PUBLIC_KEY`, `VITE_GDX_HPKE_STATIC_PUBKEY`.
 - `GODARK_TLS_SKIP_VERIFY` — set to `1` / `true` for dev TLS on `wss://`.
 
@@ -82,12 +83,17 @@ Legacy `GDX_*` names are accepted when the matching `GODARK_*` key is unset.
 
 ```bash
 GODARK_EDGE_URL=ws://127.0.0.1:13300
-GODARK_API_KEY=test-key-1
-GDX_HPKE_STATIC_PUBLIC_KEY=1d61f116451fdfda1aa4aaf50b7200c3b362d0445bfa2d7ef1f80b3b8881a533
-gdx fund 00000000-0000-4000-8000-000000000001
+GODARK_API_KEY_ID=gdk_...
+GODARK_API_SECRET=...
+GODARK_PASSPHRASE=...
+GODARK_ACCOUNT=4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM
+GDX_HPKE_STATIC_PUBLIC_KEY=...
 ```
 
-Copy `VITE_GDX_HPKE_STATIC_PUBKEY` from `gdx-web/.env.localnet` if your pin differs.
+WebSocket login signs `GET /ws/v1`. Protected REST signs each request
+(`API-Key`, `API-Passphrase`, `API-Timestamp`, `API-Signature`). There is no
+`POST /api/v1/auth/token`. Copy the HPKE pin from the local sequencer if it
+differs.
 
 ## Install
 
@@ -134,9 +140,9 @@ Environment **names** (values stay in `.env`, never in source):
 - `GODARK_API_KEY_ID`, `GODARK_API_SECRET`, `GODARK_PASSPHRASE`
 - optional `GODARK_EDGE_URL`, `GODARK_REST_URL`, `GODARK_ACCOUNT`, `GDX_HPKE_STATIC_PUBLIC_KEY`, `GODARK_TLS_SKIP_VERIFY`
 
-**REST auth.** `GodarkRestClient::connect()` posts `api_key_id`, `api_secret`, and `passphrase` to `POST /api/v1/auth/token` and keeps the returned `access_token`. Legacy `GODARK_API_KEY` (local `test-key-*`) is sent as-is.
+**REST auth.** `GodarkRestClient::connect()` does not mint a token. Each protected request sends `API-Key`, `API-Passphrase`, `API-Timestamp` (Unix milliseconds), and `API-Signature` (base64 HMAC-SHA256). The HMAC key is the raw SHA-256 of the API secret. The signed message is `timestamp + METHOD + full path including query + raw body`. Public `GET /api/v1/time`, `/instruments`, and `/rate-limits` stay unsigned. Set `GODARK_ACCOUNT`; the edge does not return one. Local stack: `4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM`.
 
-Key-pair WebSocket login signs `{timestamp}GET/ws/v1` with HMAC-SHA256 and sends `api_key`, passphrase, timestamp, and signature. It does not mint or use a REST access token. REST clients authenticate separately through `POST /api/v1/auth/token`.
+Key-pair WebSocket login signs `{timestamp}GET/ws/v1` with the same HMAC and sends `api_key`, passphrase, timestamp, and signature. It does not mint a REST access token.
 
 **Subscribe.** Trading `subscribe` / `unsubscribe` accept `orders`, `positions`, `volume`, `open_interest`, and `funding_rate`. An unknown channel throws immediately (`ConnectionError`) instead of waiting out the command timeout. `/ws/v1` does not serve trades or L2; order book and trades need the gomarket socket (`GODARK_MARKET_DATA_USE_GOMARKET=1` or `GODARK_MARKET_DATA_WS_URL`).
 

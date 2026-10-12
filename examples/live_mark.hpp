@@ -21,6 +21,8 @@ namespace godark_examples {
 
 inline constexpr const char* kSymbol = "BTC-USDC-PERP";
 inline constexpr const char* kQty = "0.001";
+/// Local gdx-core dev account. The edge resolves it from the API key and does not return it.
+inline constexpr const char* kLocalAccount = "4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM";
 
 struct SafeQuotes {
     std::string sell;
@@ -85,6 +87,12 @@ inline void apply_keypair(godark::GodarkRestClient::Config& cfg) {
     }
     if (std::string rest = resolve_rest_base(); !rest.empty()) {
         cfg.rest_base_url = std::move(rest);
+    }
+    if (!cfg.account || cfg.account->empty()) {
+        const std::string rest = cfg.rest_base_url.value_or("");
+        if (rest.find("127.0.0.1") != std::string::npos || rest.find("localhost") != std::string::npos) {
+            cfg.account = kLocalAccount;
+        }
     }
 }
 

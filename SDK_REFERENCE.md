@@ -57,7 +57,7 @@ The MM examples expect:
 - `GODARK_API_KEY_ID` (required)
 - `GODARK_API_SECRET` (required)
 - `GODARK_PASSPHRASE` (required for API key-pair auth)
-- `GODARK_ACCOUNT` / `GDX_ACCOUNT` (optional) — Solana account pubkey
+- `GODARK_ACCOUNT` / `GDX_ACCOUNT` — Solana account pubkey. Required for REST. Local stack: `4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM`
   override for local fixtures; normal auth returns it automatically
 - `GDX_HPKE_STATIC_PUBLIC_KEY` (required for encrypted WebSocket trading) — 64 hex chars; aliases `GDX_HPKE_STATIC_PUBKEY`, `GODARK_HPKE_STATIC_PUBLIC_KEY`
 - `GODARK_EDGE_URL` (optional, defaults to `wss://api.godark-dex.com`)
@@ -309,7 +309,7 @@ All enums provide string conversion helpers via `to_string(...)`.
 
 ### WebSocket login and client-order ids
 
-Key-pair `connect()` signs the websocket login (`api_key`, passphrase, timestamp, HMAC-SHA256 of `{timestamp}GET/ws/v1`). Legacy `api_key` is still sent as-is when the key triple is absent.
+Key-pair `connect()` signs the websocket login (`api_key`, passphrase, timestamp, HMAC-SHA256 of `{timestamp}GET/ws/v1`). Legacy `api_key` is still sent as an opaque login token when the key triple is absent. Protected REST does not mint an access token: each request carries `API-Key`, `API-Passphrase`, `API-Timestamp`, and `API-Signature` over `timestamp + METHOD + path + body`. Set `GODARK_ACCOUNT` (local stack `4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM`). `token_scope()` is always empty.
 
 When `client_order_id` is set, it is sealed inside the encrypted place. The sequencer owns the live mapping. There is no `POST /orders/_register_coid`. If the place outcome is unknown, query Get Order by that client id before retrying, then cancel the returned venue order id. Disconnect does not cancel resting orders.
 
@@ -443,7 +443,7 @@ deterministic across CI runs.
 
 **Header:** `<godark/rest_client.hpp>`
 
-`GodarkRestClient` handles REST auth, encrypted individual order commands,
+`GodarkRestClient` signs protected REST with HMAC (no access token), sends encrypted individual order commands,
 encrypted snapshots, profile/balance reads, and public market-data reads.
 WebSocket remains the primary API and is required for streaming updates and
 the complete market-maker command surface.
@@ -457,12 +457,12 @@ REST place / modify / cancel priced from a live mark.
 
 | Category | Methods |
 |---|---|
-| Lifecycle / identity | `connect`, `disconnect`, `is_session_established`, `account`, `token_scope` |
+| Lifecycle / identity | `connect`, `disconnect`, `is_session_established`, `account` (`token_scope` is always empty) |
 | Individual orders | `place_order`, `modify_order`, `cancel_order`, `cancel_order_by_client_id` |
 | Batches | `mass_quote`, `batch_cancel`, `batch_modify` |
 | Order reads | `get_order`, `get_order_by_client_id`, `await_terminal_status` |
 | Account state | `get_account`, `get_open_orders`, `get_positions`, `get_leverage`, `update_leverage` |
-| Profile / balance | `get_me`, `get_balance`, `get_my_balance` |
+| Profile / balance | `get_me`, `get_balance`, `get_my_balance` (browser-session routes; API keys are refused on current edge) |
 | Public market data | `get_funding_rates`, `get_open_interest`, `get_volume` |
 
 REST `mass_quote`, `batch_cancel`, and `batch_modify` send the same encrypted batches as the WebSocket client. REST place seals `client_order_id` inside the encrypted body. There is no `_register_coid`.

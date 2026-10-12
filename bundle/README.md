@@ -50,8 +50,9 @@ Public testnet needs only the three credential keys above for hosted testnet; lo
 Optional:
 
 - `GODARK_EDGE_URL` — override the edge URL.
-- `GODARK_ACCOUNT` — canonical Solana account pubkey override for local
-  fixtures; normal authentication returns it through `client.account()`.
+- `GODARK_ACCOUNT` — Solana account pubkey. Required for REST (the edge does
+  not return one). Local stack: `4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM`.
+  WebSocket login may still return `account` on the auth ack.
 - `GDX_HPKE_STATIC_PUBLIC_KEY` — override the sequencer HPKE pin (**not required for testnet**). Aliases: `GDX_HPKE_STATIC_PUBKEY`, `GODARK_HPKE_STATIC_PUBLIC_KEY`.
 
 ```bash
@@ -78,7 +79,7 @@ cmake --build build
 ./build/examples/quickstart
 ```
 
-Key-pair WebSocket login signs `{timestamp}GET/ws/v1` with HMAC-SHA256 and sends `api_key`, passphrase, timestamp, and signature. It does not mint or use a REST access token. REST clients authenticate separately through `POST /api/v1/auth/token`. subscribe to `orders`, `positions`, `volume`, `open_interest`, `funding_rate` (unknown channel throws immediately; no trades or L2 on `/ws/v1`), string prices and sizes, then read a position and cancel.
+Key-pair WebSocket login signs `{timestamp}GET/ws/v1` with HMAC-SHA256 and sends `api_key`, passphrase, timestamp, and signature. Protected REST uses the same HMAC on each request (`API-Key`, `API-Passphrase`, `API-Timestamp`, `API-Signature`) and does not call `POST /api/v1/auth/token`. Set `GODARK_ACCOUNT` for REST (local stack `4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM`). Subscribe to `orders`, `positions`, `volume`, `open_interest`, `funding_rate` (unknown channel throws immediately; no trades or L2 on `/ws/v1`), string prices and sizes, then read a position and cancel.
 
 `slippage_bps` is only for `MARKET` and `STOP_MARKET`. `PEG` is not post-only. WebSocket place also accepts `aon`, `min_fill_size` (string), and `expiry_time`. A client-order id is sealed inside the encrypted place. The sequencer owns the live mapping. There is no `POST /orders/_register_coid`. Query by that id before retrying an unknown place, then cancel the venue order id.
 

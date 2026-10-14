@@ -150,6 +150,17 @@ int main() {
                   << "  status=" << godark::to_string(u.status)
                   << "  filled=" << u.filled_qty
                   << "  remaining=" << u.remaining_qty;
+        // Exact wire strings. avg_fill_price is execution VWAP, never the
+        // submitted limit on price. A negative trading_fee is a maker rebate.
+        if (u.avg_fill_price) {
+            std::cout << "  avg_fill_price=" << *u.avg_fill_price;
+        }
+        if (u.trading_fee) {
+            std::cout << "  trading_fee=" << *u.trading_fee;
+        }
+        if (u.realized_pnl) {
+            std::cout << "  realized_pnl=" << *u.realized_pnl;
+        }
         if (u.cancel_reason.has_value()) {
             std::cout << "  cancel_reason="
                       << godark::to_string(*u.cancel_reason);

@@ -256,7 +256,19 @@ same string form from the sequencer.
 Includes order lifecycle fields such as:
 `order_id`, `account`, `symbol_id`, `side`, `status`, `update_type`,
 `price`, `quantity`, `filled_qty`, `remaining_qty`, `cum_fill`,
-`cancel_reason`, `reject_reason`, `correlation_id`, `timestamp`.
+`cancel_reason`, `reject_reason`, `correlation_id`, `timestamp`,
+`avg_fill_price`, `trading_fee`, `realized_pnl`.
+
+`price` is the submitted limit price, an exact decimal string.
+`avg_fill_price` is the execution VWAP, also an exact decimal string. It is
+`std::optional<std::string>` and is `std::nullopt` when the sequencer omits
+it (including before any fill). Leave it absent; do not substitute the
+submitted limit on `price`.
+
+`trading_fee` is `std::optional<std::string>` (`std::nullopt` when absent).
+A positive value is a fee charged. A negative `trading_fee` is a maker rebate.
+
+`realized_pnl` is `std::optional<std::string>` (`std::nullopt` when absent).
 
 ### PositionUpdate
 

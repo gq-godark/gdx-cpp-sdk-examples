@@ -210,6 +210,13 @@ struct OrderUpdate {
     bool post_only = false;
     /// Human-readable update/rejection text (`msg` / `reject_text` on wire).
     std::optional<std::string> msg = std::nullopt;
+    /// Running volume-weighted average fill price. Absent before any fill.
+    /// Exact decimal string from the wire; never the limit price.
+    std::optional<std::string> avg_fill_price = std::nullopt;
+    /// Trading fee on fills. Exact decimal string; negative values are maker rebates.
+    std::optional<std::string> trading_fee = std::nullopt;
+    /// Realized PnL on the fill. Exact decimal string from the wire.
+    std::optional<std::string> realized_pnl = std::nullopt;
 };
 
 struct PositionUpdate {

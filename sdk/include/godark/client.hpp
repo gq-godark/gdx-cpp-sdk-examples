@@ -227,12 +227,15 @@ public:
     /// `options.quote_notional` for quote-sized orders. Exactly one must be set.
     /// Also accepts AON, `min_fill_size`, and `expiry_time`.
     ///
-    /// `client_order_id`, when set, is sent inside the encrypted place body.
-    /// The sequencer owns the mapping. If this call times out or the connection
-    /// drops before a definitive ack, the client queries Get Order by that id.
-    /// A found order is returned. Confirmed absence throws `OrderError` with
-    /// `ORDER_NOT_FOUND` so the caller may retry the same id. If that query
-    /// fails, this throws `UnknownOutcome` and does not place again.
+    /// `client_order_id`, when set, is trimmed and must be 1-64 chars of
+    /// `[A-Za-z0-9_-]` (blank throws `std::invalid_argument`). It is sent inside
+    /// the encrypted place body. The sequencer owns the mapping. If this call
+    /// times out or the connection drops before a definitive ack, the client
+    /// queries Get Order by that id. A found order (TRIGGERED included) is
+    /// returned. Only an APPLIED Get Order ack with code 2003 is confirmed
+    /// absence: it throws `OrderError` `ORDER_NOT_FOUND` so the caller may retry
+    /// the same id. A busy or failed query throws `UnknownOutcome` and does not
+    /// place again. With no client id, an unknown outcome throws `UnknownOutcome`.
     /// Disconnect does not cancel resting orders.
     OrderAck place_order(
         const std::string& symbol,
@@ -257,7 +260,9 @@ public:
     /// Encrypted Get Order with `client_order_id` set and venue `order_id` zero.
     PrivateOrder get_order_by_client_id(const std::string& client_order_id);
 
-    /// Get Order by client id, then cancel the returned venue order id.
+    /// Get Order by client id, then cancel the returned venue order id on the
+    /// row's symbol (`symbol` is the fallback when the row has none). A FILLED,
+    /// CANCELLED, REJECTED, or TRIGGERED row throws `OrderError` and sends no cancel.
     OrderAck cancel_order_by_client_id(const std::string& client_order_id, const std::string& symbol);
     OrderAck modify_order(const std::string& order_id,
                           const std::string& symbol,

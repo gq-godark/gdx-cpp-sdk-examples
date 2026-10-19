@@ -38,6 +38,19 @@ public:
     using Error::Error;
 };
 
+/// REST reply with a non-2xx HTTP status. `what()` keeps the
+/// `"<METHOD> <path> HTTP <status> body=..."` text of the former ConnectionError.
+class HttpError : public ConnectionError {
+public:
+    HttpError(int status, const std::string& message)
+        : ConnectionError(message), status_(status) {}
+
+    [[nodiscard]] int status() const noexcept { return status_; }
+
+private:
+    int status_;
+};
+
 class EncryptionError : public Error {
 public:
     using Error::Error;

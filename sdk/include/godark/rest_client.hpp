@@ -80,8 +80,10 @@ public:
     /// Full place-order overload with the same options as WebSocket Place.
     /// Pass `std::nullopt` for quantity and set `options.quote_notional` for a
     /// quote-sized order. Exactly one must be set.
-    /// `client_order_id` travels inside the encrypted place body. A transport
-    /// failure before a definitive ack queries Get Order by that id.
+    /// `client_order_id` travels inside the encrypted place body (same id rule
+    /// as WebSocket). HTTP 408/500/502/503/504, a timeout, or a network failure
+    /// before a definitive ack queries Get Order by that id, or throws
+    /// `UnknownOutcome` when there is no id. Other HTTP statuses throw `HttpError`.
     /// Disconnect does not cancel resting orders.
     OrderAck place_order(const std::string& symbol, Side side, OrderType order_type,
         std::optional<std::string> quantity, std::optional<std::string> price,
@@ -91,6 +93,8 @@ public:
 
     OrderAck cancel_order(const std::string& order_id, const std::string& symbol);
 
+    /// Get Order by client id, then cancel on the row's symbol (`symbol` is the
+    /// fallback). A terminal row throws `OrderError` and sends no cancel.
     OrderAck cancel_order_by_client_id(const std::string& client_order_id, const std::string& symbol);
 
     OrderAck modify_order(const std::string& order_id, const std::string& symbol,
@@ -117,7 +121,7 @@ public:
     /// Encrypted Get Order with `client_order_id` set and venue `order_id` zero.
     PrivateOrder get_order_by_client_id(const std::string& client_order_id);
 
-    /// Poll `get_order` until status is filled, cancelled, or rejected.
+    /// Poll `get_order` until status is terminal (`is_terminal`).
     PrivateOrder await_terminal_status(const std::string& order_id, std::chrono::milliseconds timeout);
 
     /// `GET /api/v1/auth/me`. Current gdx-core accepts a browser session cookie

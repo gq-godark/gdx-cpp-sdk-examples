@@ -157,6 +157,9 @@ enum class OrderStatus : int {
     FILLED           = 3,
     CANCELLED        = 4,
     REJECTED         = 5,
+    /// Stop parent after its trigger spawned a child order. Terminal.
+    /// The child venue id is `triggered_order_id`.
+    TRIGGERED        = 6,
 };
 
 inline std::string to_string(OrderStatus v) {
@@ -166,6 +169,7 @@ inline std::string to_string(OrderStatus v) {
         case OrderStatus::FILLED:           return "FILLED";
         case OrderStatus::CANCELLED:        return "CANCELLED";
         case OrderStatus::REJECTED:         return "REJECTED";
+        case OrderStatus::TRIGGERED:        return "TRIGGERED";
     }
     throw std::invalid_argument("Unknown OrderStatus value");
 }
@@ -176,6 +180,7 @@ inline OrderStatus order_status_from_string(std::string_view s) {
     if (s == "FILLED")           return OrderStatus::FILLED;
     if (s == "CANCELLED")        return OrderStatus::CANCELLED;
     if (s == "REJECTED")         return OrderStatus::REJECTED;
+    if (s == "TRIGGERED")        return OrderStatus::TRIGGERED;
     throw std::invalid_argument("Unknown OrderStatus string: " + std::string(s));
 }
 
@@ -186,11 +191,18 @@ inline OrderStatus order_status_from_proto(int v) {
         case 3: return OrderStatus::FILLED;
         case 4: return OrderStatus::CANCELLED;
         case 5: return OrderStatus::REJECTED;
+        case 6: return OrderStatus::TRIGGERED;
         default: throw std::invalid_argument("Unknown OrderStatus proto value: " + std::to_string(v));
     }
 }
 
 inline int to_proto(OrderStatus v) { return static_cast<int>(v); }
+
+/// FILLED, CANCELLED, REJECTED, and TRIGGERED are terminal.
+inline bool is_terminal(OrderStatus v) noexcept {
+    return v == OrderStatus::FILLED || v == OrderStatus::CANCELLED
+        || v == OrderStatus::REJECTED || v == OrderStatus::TRIGGERED;
+}
 
 // ----- OrderUpdateType -----
 

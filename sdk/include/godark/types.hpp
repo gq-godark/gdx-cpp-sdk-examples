@@ -63,6 +63,8 @@ struct PrivateOrder {
     std::optional<std::string> trading_fee = std::nullopt;
     std::optional<uint64_t> terminal_timestamp = std::nullopt;
     std::optional<std::string> client_order_id = std::nullopt;
+    /// Set on a TRIGGERED stop parent: venue id of the spawned child.
+    std::optional<uint64_t> triggered_order_id = std::nullopt;
 };
 
 /// Optional place-order flags mirrored from gdx-web / sequencer `PlaceOrderInput`.
@@ -217,6 +219,8 @@ struct OrderUpdate {
     std::optional<std::string> trading_fee = std::nullopt;
     /// Realized PnL on the fill. Exact decimal string from the wire.
     std::optional<std::string> realized_pnl = std::nullopt;
+    /// Set when a stop parent becomes TRIGGERED: venue id of the child.
+    std::optional<uint64_t> triggered_order_id = std::nullopt;
 };
 
 struct PositionUpdate {

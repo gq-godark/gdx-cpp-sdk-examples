@@ -63,6 +63,9 @@ if [[ ! -f "${REPO_ROOT}/sdk/UPSTREAM_REF" ]]; then
   exit 1
 fi
 PINNED_REF="$(tr -d '[:space:]' < "${REPO_ROOT}/sdk/UPSTREAM_REF")"
+if [[ -f sdk/lib/libgodark.a.sha256 ]]; then
+  echo "$(tr -d '[:space:]' < sdk/lib/libgodark.a.sha256)  sdk/lib/libgodark.a" | sha256sum -c -
+fi
 if [[ -z "$PINNED_REF" ]]; then
   echo "error: sdk/UPSTREAM_REF is empty" >&2
   exit 1

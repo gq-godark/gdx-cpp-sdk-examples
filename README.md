@@ -145,7 +145,9 @@ cmake --build build -j
 ### In your own project (Conan)
 
 The SDK is also on the GoDark Conan remote. No token is necessary. The package
-contains the public headers, `libgodark.a`, and the CMake package config.
+contains the public headers, `libgodark.a`, and the CMake package config (no SDK `.cpp` sources or `gdx-proto/`).
+
+Requires **Conan >= 2.28** (`pip install "conan>=2.28"`). Prebuilt binaries target Linux `x86_64` (`gcc 13`, `libstdc++11`, `Release`, `gnu17`/`17+`) with pinned dependencies (`boost/1.88.0`, `openssl/4.0.3`, `protobuf/7.35.0`, `nlohmann_json/3.12.0`, `zlib/1.3.2`).
 
 ```bash
 conan remote add godark https://gitlab.prod-env.goquant.io/api/v4/projects/10/packages/conan
@@ -166,8 +168,10 @@ CMakeToolchain
 `CMakeLists.txt`: `find_package(godark REQUIRED)` and
 `target_link_libraries(your_app PRIVATE godark::godark)`.
 
+Pass `--build=missing --build="!godark/*"` so Conan never attempts to build `godark` from source:
+
 ```bash
-conan install . --output-folder=build --build=missing -s build_type=Release
+conan install . --output-folder=build --build=missing --build="!godark/*" -s build_type=Release
 cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=build/conan_toolchain.cmake -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 ```

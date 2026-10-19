@@ -121,6 +121,7 @@ else
   printf '%s\n' "$UPSTREAM_SHA" > "$DEST_SDK/UPSTREAM_REF"
 fi
 echo "  wrote pin: $(cat "$DEST_SDK/UPSTREAM_REF")  -> sdk/UPSTREAM_REF"
+sha256sum "$DEST_SDK/lib/libgodark.a" | cut -d' ' -f1 > "$DEST_SDK/lib/libgodark.a.sha256"
 
 # Sanity: confirm the expected install layout exists.
 for required in \

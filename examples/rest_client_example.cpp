@@ -7,7 +7,7 @@
 //   ./rest_client_example
 //
 // Environment (GDX_* aliases accepted):
-//   GODARK_API_KEY_ID, GODARK_API_SECRET, GODARK_PASSPHRASE
+//   GODARK_API_KEY_ID, GODARK_PRIVATE_KEY, GODARK_PASSPHRASE
 //   GODARK_REST_URL, or GODARK_EDGE_URL / GDX_EDGE_URL (wss:// becomes https://)
 
 #include <iostream>
@@ -21,7 +21,7 @@ int main() {
     godark_examples::load_dotenv();
 
     if (!godark_examples::live_creds_present()) {
-        std::cerr << "Set GODARK_API_KEY_ID, GODARK_API_SECRET and GODARK_PASSPHRASE"
+        std::cerr << "Set GODARK_API_KEY_ID, GODARK_PRIVATE_KEY and GODARK_PASSPHRASE"
                      " (GDX_* aliases accepted)\n";
         return 1;
     }

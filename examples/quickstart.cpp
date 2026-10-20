@@ -5,7 +5,7 @@
 // A missing mark, or a failed place or cancel, exits non-zero and does not
 // leave the order working.
 //
-// GODARK_API_KEY_ID=gdk_... GODARK_API_SECRET=... GODARK_PASSPHRASE=... ./quickstart
+// GODARK_API_KEY_ID=gdk_... GODARK_PRIVATE_KEY=... GODARK_PASSPHRASE=... ./quickstart
 // WebSocket: GODARK_EDGE_URL=wss://... (https is rewritten to wss)
 
 #include <chrono>
@@ -23,9 +23,7 @@ int main() {
     const std::string key_id_env =
         godark_examples::env_first({"GODARK_API_KEY_ID", "GDX_API_KEY_ID"});
     const std::string secret_env =
-        godark_examples::env_first({"GODARK_API_SECRET", "GDX_API_SECRET"});
-    const std::string passphrase_env =
-        godark_examples::env_first({"GODARK_PASSPHRASE", "GDX_PASSPHRASE"});
+        godark_examples::env_first({"GODARK_PRIVATE_KEY", "GDX_PRIVATE_KEY"});
     const std::string url_env = godark_examples::resolve_edge_url();
 
     godark::ClientConfig config;
@@ -37,14 +35,13 @@ int main() {
             !uid.empty()) {
             config.user_uuid = uid;
         }
-    } else if (key_id_env.empty() || secret_env.empty() || passphrase_env.empty()) {
-        std::cerr << "Set GODARK_API_KEY_ID/GODARK_API_SECRET/GODARK_PASSPHRASE "
+    } else if (key_id_env.empty() || secret_env.empty()) {
+        std::cerr << "Set GODARK_API_KEY_ID and GODARK_PRIVATE_KEY "
                      "(GDX_* aliases accepted)\n";
         return 1;
     } else {
         config.api_key_id = key_id_env;
-        config.api_secret = secret_env;
-        config.passphrase = passphrase_env;
+        config.private_key = secret_env;
     }
     config.environment = godark::Environment::Testnet;
     if (std::string account =

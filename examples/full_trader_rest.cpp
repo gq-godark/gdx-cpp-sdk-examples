@@ -15,7 +15,7 @@ int main() {
     godark_examples::load_dotenv();
 
     if (!godark_examples::live_creds_present()) {
-        std::cerr << "Missing live credentials. Set GODARK_API_KEY_ID, GODARK_API_SECRET and "
+        std::cerr << "Missing live credentials. Set GODARK_API_KEY_ID, GODARK_PRIVATE_KEY and "
                      "GODARK_PASSPHRASE (GDX_* aliases accepted).\n";
         return 1;
     }

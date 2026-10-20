@@ -48,13 +48,12 @@ int main() {
             cfg.account = account;
         }
     } else if (!live) {
-        std::cerr << "Missing credentials. Set GODARK_API_KEY_ID, GODARK_API_SECRET and "
-                     "GODARK_PASSPHRASE (GDX_* aliases accepted).\n";
+        std::cerr << "Missing credentials. Set GODARK_API_KEY_ID and GODARK_PRIVATE_KEY "
+                     "(GDX_* aliases accepted).\n";
         return 1;
     } else {
         cfg.api_key_id = godark_examples::env_first({"GODARK_API_KEY_ID", "GDX_API_KEY_ID"});
-        cfg.api_secret = godark_examples::env_first({"GODARK_API_SECRET", "GDX_API_SECRET"});
-        cfg.passphrase = godark_examples::env_first({"GODARK_PASSPHRASE", "GDX_PASSPHRASE"});
+        cfg.private_key = godark_examples::env_first({"GODARK_PRIVATE_KEY", "GDX_PRIVATE_KEY"});
     }
     cfg.environment = godark::Environment::Testnet;
     if (std::string edge = godark_examples::resolve_edge_url(); !edge.empty()) {

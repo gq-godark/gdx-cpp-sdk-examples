@@ -68,14 +68,12 @@ inline std::string resolve_edge_url() {
 
 inline bool live_creds_present() {
     return !env_first({"GODARK_API_KEY_ID", "GDX_API_KEY_ID"}).empty()
-        && !env_first({"GODARK_API_SECRET", "GDX_API_SECRET"}).empty()
-        && !env_first({"GODARK_PASSPHRASE", "GDX_PASSPHRASE"}).empty();
+        && !env_first({"GODARK_PRIVATE_KEY", "GDX_PRIVATE_KEY"}).empty()
 }
 
 inline void apply_keypair(godark::GodarkRestClient::Config& cfg) {
     cfg.api_key_id = env_first({"GODARK_API_KEY_ID", "GDX_API_KEY_ID"});
-    cfg.api_secret = env_first({"GODARK_API_SECRET", "GDX_API_SECRET"});
-    cfg.passphrase = env_first({"GODARK_PASSPHRASE", "GDX_PASSPHRASE"});
+    cfg.private_key = env_first({"GODARK_PRIVATE_KEY", "GDX_PRIVATE_KEY"});
     if (std::string account = env_first({"GODARK_ACCOUNT", "GDX_ACCOUNT"}); !account.empty()) {
         cfg.account = std::move(account);
     }

@@ -95,7 +95,7 @@ GDX_HPKE_STATIC_PUBLIC_KEY=...
 ```
 
 WebSocket login signs `GET /ws/v1`. Protected REST signs each request
-(`API-Key`, `API-Signature`, `API-Timestamp`, `API-Signature`). There is no
+(`API-Key`, `API-Timestamp`, and `API-Signature`). There is no
 `POST /api/v1/auth/token`. Copy the HPKE pin from the local sequencer if it
 differs.
 

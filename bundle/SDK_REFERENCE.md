@@ -19,7 +19,6 @@ Sample programs place post-only `LIMIT` orders priced from a live mark (at least
 godark::ClientConfig config;
 config.api_key_id = "gdk_...";
 config.api_secret = "...";
-config.passphrase = "...";
 config.base_url   = "wss://api.godark-dex.com"; // optional override
 
 godark::GodarkClient client(config);
@@ -47,8 +46,8 @@ strings) — do not format from floating point at the API boundary.
 The MM examples expect:
 
 - `GODARK_API_KEY_ID` (required)
-- `GODARK_API_SECRET` (required)
-- `GODARK_PASSPHRASE` (required for API key-pair auth)
+- `GODARK_PRIVATE_KEY` (required)
+- `GODARK_PRIVATE_KEY` (required for API key-pair auth)
 - `GODARK_ACCOUNT` / `GDX_ACCOUNT` — Solana account pubkey. Required for REST. Local stack: `4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM`
   override for local fixtures; normal auth returns it automatically
 - `GDX_HPKE_STATIC_PUBLIC_KEY` (required for encrypted WebSocket trading) — 64 hex chars; aliases `GDX_HPKE_STATIC_PUBKEY`, `GODARK_HPKE_STATIC_PUBLIC_KEY`
@@ -206,7 +205,7 @@ Sample programs place post-only `LIMIT` orders only, priced from a live mark.
 
 `PlaceOrderOptions` includes `peg_offset_bps`, `trigger_price`, `take_profit_price`, `stop_loss_price`, and `slippage_bps`. `slippage_bps` is only for `MARKET` and `STOP_MARKET`. `PEG` is not post-only. WebSocket place also accepts `aon`, `min_fill_size` (string), and `expiry_time`.
 
-Key-pair WebSocket login signs `{timestamp}GET/ws/v1` with HMAC-SHA256 and sends `api_key`, passphrase, timestamp, and signature. Protected REST signs each request the same way (`API-Key`, `API-Passphrase`, `API-Timestamp`, `API-Signature`) and does not call `POST /api/v1/auth/token`. Set `GODARK_ACCOUNT`; the edge does not return an account (local stack `4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM`). A client-order id is sealed inside the encrypted place. The sequencer owns the live mapping. There is no `POST /orders/_register_coid`. Query by that id before retrying an unknown place, then cancel the venue order id. Disconnect does not cancel resting orders.
+Key-pair WebSocket login signs `{timestamp}GET/ws/v1` with Ed25519 and sends `api_key`, timestamp, and signature. Protected REST signs each request the same way (`API-Key`, `API-Signature`, `API-Timestamp`, `API-Signature`) and does not call `POST /api/v1/auth/token`. Set `GODARK_ACCOUNT`; the edge does not return an account (local stack `4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM`). A client-order id is sealed inside the encrypted place. The sequencer owns the live mapping. There is no `POST /orders/_register_coid`. Query by that id before retrying an unknown place, then cancel the venue order id. Disconnect does not cancel resting orders.
 
 ## Errors
 

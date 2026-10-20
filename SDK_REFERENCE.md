@@ -27,7 +27,6 @@ ABI ownership notes).
 godark::ClientConfig config;
 config.api_key_id = "gdk_...";
 config.api_secret = "...";
-config.passphrase = "...";
 config.base_url   = "wss://api.godark-dex.com"; // optional override
 
 godark::GodarkClient client(config);
@@ -55,8 +54,8 @@ strings) — do not format from floating point at the API boundary.
 The MM examples expect:
 
 - `GODARK_API_KEY_ID` (required)
-- `GODARK_API_SECRET` (required)
-- `GODARK_PASSPHRASE` (required for API key-pair auth)
+- `GODARK_PRIVATE_KEY` (required)
+- `GODARK_PRIVATE_KEY` (required for API key-pair auth)
 - `GODARK_ACCOUNT` / `GDX_ACCOUNT` — Solana account pubkey. Required for REST. Local stack: `4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM`
   override for local fixtures; normal auth returns it automatically
 - `GDX_HPKE_STATIC_PUBLIC_KEY` (required for encrypted WebSocket trading) — 64 hex chars; aliases `GDX_HPKE_STATIC_PUBKEY`, `GODARK_HPKE_STATIC_PUBLIC_KEY`
@@ -321,7 +320,7 @@ All enums provide string conversion helpers via `to_string(...)`.
 
 ### WebSocket login and client-order ids
 
-Key-pair `connect()` signs the websocket login (`api_key`, passphrase, timestamp, HMAC-SHA256 of `{timestamp}GET/ws/v1`). Legacy `api_key` is still sent as an opaque login token when the key triple is absent. Protected REST does not mint an access token: each request carries `API-Key`, `API-Passphrase`, `API-Timestamp`, and `API-Signature` over `timestamp + METHOD + path + body`. Set `GODARK_ACCOUNT` (local stack `4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM`). `token_scope()` is always empty.
+Key-pair `connect()` signs the websocket login (`api_key`, timestamp, Ed25519 of `{timestamp}GET/ws/v1`). Legacy `api_key` is still sent as an opaque login token when the key triple is absent. Protected REST does not mint an access token: each request carries `API-Key`, `API-Timestamp`, and `API-Signature` over `timestamp + METHOD + path + body`. Set `GODARK_ACCOUNT` (local stack `4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM`). `token_scope()` is always empty.
 
 When `client_order_id` is set, it is sealed inside the encrypted place. The sequencer owns the live mapping. There is no `POST /orders/_register_coid`. If the place outcome is unknown, query Get Order by that client id before retrying, then cancel the returned venue order id. Disconnect does not cancel resting orders.
 

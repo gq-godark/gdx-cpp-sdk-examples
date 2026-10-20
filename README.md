@@ -64,8 +64,8 @@ cp .env.example .env
 Required keys:
 
 - `GODARK_API_KEY_ID`
-- `GODARK_API_SECRET`
-- `GODARK_PASSPHRASE` — required for API key-pair auth.
+- `GODARK_PRIVATE_KEY`
+- `GODARK_PRIVATE_KEY` — required for API key-pair auth.
 
 Optional:
 
@@ -88,14 +88,14 @@ Legacy `GDX_*` names are accepted when the matching `GODARK_*` key is unset.
 ```bash
 GODARK_EDGE_URL=ws://127.0.0.1:13300
 GODARK_API_KEY_ID=gdk_...
-GODARK_API_SECRET=...
-GODARK_PASSPHRASE=...
+GODARK_PRIVATE_KEY=...
+GODARK_PRIVATE_KEY=...
 GODARK_ACCOUNT=4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM
 GDX_HPKE_STATIC_PUBLIC_KEY=...
 ```
 
 WebSocket login signs `GET /ws/v1`. Protected REST signs each request
-(`API-Key`, `API-Passphrase`, `API-Timestamp`, `API-Signature`). There is no
+(`API-Key`, `API-Signature`, `API-Timestamp`, `API-Signature`). There is no
 `POST /api/v1/auth/token`. Copy the HPKE pin from the local sequencer if it
 differs.
 
@@ -141,12 +141,12 @@ cmake --build build -j
 
 Environment **names** (values stay in `.env`, never in source):
 
-- `GODARK_API_KEY_ID`, `GODARK_API_SECRET`, `GODARK_PASSPHRASE`
+- `GODARK_API_KEY_ID`, `GODARK_PRIVATE_KEY`, `GODARK_PRIVATE_KEY`
 - optional `GODARK_EDGE_URL`, `GODARK_REST_URL`, `GODARK_ACCOUNT`, `GDX_HPKE_STATIC_PUBLIC_KEY`, `GODARK_TLS_SKIP_VERIFY`
 
-**REST auth.** `GodarkRestClient::connect()` does not mint a token. Each protected request sends `API-Key`, `API-Passphrase`, `API-Timestamp` (Unix milliseconds), and `API-Signature` (base64 HMAC-SHA256). The HMAC key is the raw SHA-256 of the API secret. The signed message is `timestamp + METHOD + full path including query + raw body`. Public `GET /api/v1/time`, `/instruments`, and `/rate-limits` stay unsigned. Set `GODARK_ACCOUNT`; the edge does not return one. Local stack: `4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM`.
+**REST auth.** `GodarkRestClient::connect()` does not mint a token. Each protected request sends `API-Key`, `API-Timestamp` (Unix milliseconds), and `API-Signature` (base64 Ed25519). The signed message is `timestamp + METHOD + full path including query + raw body`. Public `GET /api/v1/time`, `/instruments`, and `/rate-limits` stay unsigned. Set `GODARK_ACCOUNT`; the edge does not return one. Local stack: `4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM`.
 
-Key-pair WebSocket login signs `{timestamp}GET/ws/v1` with the same HMAC and sends `api_key`, passphrase, timestamp, and signature. It does not mint a REST access token.
+Key-pair WebSocket login signs `{timestamp}GET/ws/v1` with the same HMAC and sends `api_key`, timestamp, and signature. It does not mint a REST access token.
 
 **Subscribe.** Trading `subscribe` / `unsubscribe` accept `orders`, `positions`, `volume`, `open_interest`, and `funding_rate`. An unknown channel throws immediately (`ConnectionError`) instead of waiting out the command timeout. `/ws/v1` does not serve trades or L2; order book and trades need the gomarket socket (`GODARK_MARKET_DATA_USE_GOMARKET=1` or `GODARK_MARKET_DATA_WS_URL`).
 

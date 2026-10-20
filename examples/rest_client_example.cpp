@@ -1,13 +1,13 @@
 // GoDark C++ SDK — minimal GodarkRestClient demo.
 //
-// Read-only: auth, positions, open orders, account collateral, and public
+// Read-only: auth, positions, open orders, account summary, and public
 // funding / open interest / volume. It does not place orders and does not
 // call /auth/me, leverage, or balance.
 //
 //   ./rest_client_example
 //
 // Environment (GDX_* aliases accepted):
-//   GODARK_API_KEY_ID, GODARK_PRIVATE_KEY, GODARK_PASSPHRASE
+//   GODARK_API_KEY_ID, GODARK_PRIVATE_KEY (PEM or path) or GODARK_PRIVATE_KEY_PATH
 //   GODARK_REST_URL, or GODARK_EDGE_URL / GDX_EDGE_URL (wss:// becomes https://)
 
 #include <iostream>
@@ -21,7 +21,7 @@ int main() {
     godark_examples::load_dotenv();
 
     if (!godark_examples::live_creds_present()) {
-        std::cerr << "Set GODARK_API_KEY_ID, GODARK_PRIVATE_KEY and GODARK_PASSPHRASE"
+        std::cerr << "Set GODARK_API_KEY_ID and GODARK_PRIVATE_KEY or GODARK_PRIVATE_KEY_PATH"
                      " (GDX_* aliases accepted)\n";
         return 1;
     }
@@ -38,7 +38,7 @@ int main() {
     try {
         godark::GodarkRestClient client{cfg};
 
-        std::cout << "connecting (HMAC-signed REST) rest=" << rest_base << "\n";
+        std::cout << "connecting (Ed25519-signed REST) rest=" << rest_base << "\n";
         client.connect();
 
         auto positions = client.get_positions();
@@ -58,8 +58,13 @@ int main() {
                       << " symbol_id=" << row.symbol_id
                       << " qty=" << row.remaining_qty << "\n";
         }
-        std::cout << "account total_collateral="
-                  << (account.summary ? account.summary->total_collateral : "?") << "\n";
+        if (account.summary) {
+            std::cout << "account equity=" << account.summary->equity
+                      << " available=" << account.summary->available
+                      << " withdrawable=" << account.summary->withdrawable << "\n";
+        } else {
+            std::cout << "account summary unknown\n";
+        }
         std::cout << "funding_rates: " << funding.size() << " rows\n";
         std::cout << "open_interest: " << interest.size() << " rows\n";
         std::cout << "volume: " << volume.dump() << "\n";

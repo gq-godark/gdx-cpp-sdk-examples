@@ -1,5 +1,6 @@
 /// REST trader demo — auth, snapshots, and one post-only limit buy.
-/// The limit is at least 500 below the live mark, size 0.001, tick 0.5.
+/// The limit is at least 500 below the live mark, size 0.001, on the BTC tick
+/// from /api/v1/instruments.
 /// This process cancels only the order it places. Place, modify, or cancel
 /// failure exits non-zero. Missing live credentials exit non-zero.
 #include <chrono>
@@ -15,8 +16,8 @@ int main() {
     godark_examples::load_dotenv();
 
     if (!godark_examples::live_creds_present()) {
-        std::cerr << "Missing live credentials. Set GODARK_API_KEY_ID, GODARK_PRIVATE_KEY and "
-                     "GODARK_PASSPHRASE (GDX_* aliases accepted).\n";
+        std::cerr << "Missing live credentials. Set GODARK_API_KEY_ID and GODARK_PRIVATE_KEY or "
+                     "GODARK_PRIVATE_KEY_PATH (GDX_* aliases accepted).\n";
         return 1;
     }
     const std::string rest_base = godark_examples::resolve_rest_base();
@@ -30,25 +31,26 @@ int main() {
         godark_examples::apply_keypair(cfg);
         godark::GodarkRestClient client{cfg};
 
-        const std::uint64_t symbol_id = godark_examples::btc_symbol_id(rest_base);
+        const auto btc = godark_examples::btc_instrument(rest_base);
+        const std::uint64_t symbol_id = btc.symbol_id;
         if (symbol_id == 0) {
             std::cerr << "No BTC-USDC-PERP instrument; placing nothing\n";
             return 1;
         }
 
         std::optional<godark_examples::SafeQuotes> quotes =
-            godark_examples::quotes_from_explicit_override();
+            godark_examples::quotes_from_explicit_override(btc.tick);
         const char* source = "explicit_override";
         if (!quotes) {
             quotes = godark_examples::quotes_from_open_interest(
-                client.get_open_interest(), symbol_id);
+                client.get_open_interest(), btc);
             source = "open_interest";
         }
 
         client.connect();
 
         if (!quotes) {
-            quotes = godark_examples::quotes_from_positions(client.get_positions(), symbol_id);
+            quotes = godark_examples::quotes_from_positions(client.get_positions(), btc);
             source = "positions_snapshot";
         }
         if (!quotes) {
@@ -68,7 +70,10 @@ int main() {
         std::cout << "positions " << positions.rows.size() << "\n";
         const auto account = client.get_account();
         if (account.summary) {
-            std::cout << "account total_collateral=" << account.summary->total_collateral << "\n";
+            std::cout << "account equity=" << account.summary->equity
+                      << " available=" << account.summary->available << "\n";
+        } else {
+            std::cout << "account summary unknown\n";
         }
 
         const auto client_order_id = std::string("sdk-cpp-rest-")

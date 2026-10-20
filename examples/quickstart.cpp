@@ -5,7 +5,9 @@
 // A missing mark, or a failed place or cancel, exits non-zero and does not
 // leave the order working.
 //
-// GODARK_API_KEY_ID=gdk_... GODARK_PRIVATE_KEY=... GODARK_PASSPHRASE=... ./quickstart
+// GODARK_API_KEY_ID=gdk_... GODARK_PRIVATE_KEY_PATH=/path/to/key.pem ./quickstart
+// (GODARK_PRIVATE_KEY may hold the PEM itself.) The price uses the BTC tick
+// from /api/v1/instruments.
 // WebSocket: GODARK_EDGE_URL=wss://... (https is rewritten to wss)
 
 #include <chrono>
@@ -23,7 +25,7 @@ int main() {
     const std::string key_id_env =
         godark_examples::env_first({"GODARK_API_KEY_ID", "GDX_API_KEY_ID"});
     const std::string secret_env =
-        godark_examples::env_first({"GODARK_PRIVATE_KEY", "GDX_PRIVATE_KEY"});
+        godark_examples::private_key_env();
     const std::string url_env = godark_examples::resolve_edge_url();
 
     godark::ClientConfig config;
@@ -36,7 +38,7 @@ int main() {
             config.user_uuid = uid;
         }
     } else if (key_id_env.empty() || secret_env.empty()) {
-        std::cerr << "Set GODARK_API_KEY_ID and GODARK_PRIVATE_KEY "
+        std::cerr << "Set GODARK_API_KEY_ID and GODARK_PRIVATE_KEY or GODARK_PRIVATE_KEY_PATH "
                      "(GDX_* aliases accepted)\n";
         return 1;
     } else {
@@ -63,14 +65,15 @@ int main() {
         config.transport.tls_skip_verify = true;
 
     const std::string rest_base = godark_examples::resolve_rest_base();
-    const std::uint64_t symbol_id = godark_examples::btc_symbol_id(rest_base);
+    const auto btc = godark_examples::btc_instrument(rest_base);
+    const std::uint64_t symbol_id = btc.symbol_id;
     if (symbol_id == 0) {
         std::cerr << "No BTC-USDC-PERP instrument from the edge; placing nothing\n";
         return 1;
     }
 
     std::optional<godark_examples::SafeQuotes> quotes =
-        godark_examples::quotes_from_explicit_override();
+        godark_examples::quotes_from_explicit_override(btc.tick);
     if (quotes) godark_examples::print_quotes(*quotes, "explicit_override");
     try {
         godark::GodarkRestClient::Config probe_cfg;
@@ -83,13 +86,13 @@ int main() {
         godark::GodarkRestClient probe{probe_cfg};
         if (!quotes) {
             if (auto from_oi = godark_examples::quotes_from_open_interest(
-                    probe.get_open_interest(), symbol_id)) {
+                    probe.get_open_interest(), btc)) {
                 quotes = std::move(from_oi);
                 godark_examples::print_quotes(*quotes, "open_interest");
             } else {
                 probe.connect();
                 if (auto from_pos = godark_examples::quotes_from_positions(
-                        probe.get_positions(), symbol_id)) {
+                        probe.get_positions(), btc)) {
                     quotes = std::move(from_pos);
                     godark_examples::print_quotes(*quotes, "positions_snapshot");
                 }

@@ -124,11 +124,10 @@ struct TransportConfig {
 
 struct ClientConfig {
     std::string api_key_id;
-    std::string api_secret;
-    /// User-chosen API key passphrase (required with key pair; also reads
-    /// GODARK_PASSPHRASE / GDX_PASSPHRASE from the environment).
-    std::string passphrase;
-    /// Standalone API key (sent as-is). Use either api_key OR api_key_id+api_secret+passphrase.
+    /// PKCS#8 PEM Ed25519 private key, or a path to that PEM. Also reads
+    /// GODARK_PRIVATE_KEY / GDX_PRIVATE_KEY and the `_PATH` variants.
+    std::string private_key;
+    /// Standalone API key (sent as-is). Use either api_key OR api_key_id+private_key.
     std::string api_key;
     /// Named deployment. Defaults to [`Environment::Testnet`], which supplies
     /// the public testnet edge URL and HPKE pin when those are not set
@@ -358,10 +357,10 @@ public:
     /// Updated shielded balance for the authenticated user.
     std::function<void(const BalanceUpdate&)> on_balance_update;
     /// Margin tier transitions. The current edge does not emit `margin_alert`.
-    /// Account margin arrives as `account_margin_update`; use `on_account_margin`.
+    /// Account summary arrives as `account_summary_update`; use `on_account_summary`.
     std::function<void(const MarginAlert&)> on_margin_alert;
-    /// Encrypted account-margin push (`account_margin_update`).
-    std::function<void(const AccountMarginUpdate&)> on_account_margin;
+    /// Encrypted account summary push (`account_summary_update`).
+    std::function<void(const AccountSummaryUpdate&)> on_account_summary;
     /// Per-symbol funding-rate ticks.
     std::function<void(const FundingRateUpdate&)> on_funding_rate_update;
     /// Settlement batch lifecycle updates. The current edge does not emit

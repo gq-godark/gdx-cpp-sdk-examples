@@ -30,12 +30,12 @@ class GODARK_API GodarkRestClient {
 public:
     struct Config {
         /// Either `legacy_api_key` (opaque WebSocket-style token; cannot sign REST)
-        /// OR (`api_key_id` + `api_secret` + `passphrase`). Protected REST requires
-        /// the key triple. Each request is HMAC-signed; there is no access token.
+        /// OR (`api_key_id` + `private_key`). Protected REST requires the key
+        /// pair. Each request is Ed25519-signed; there is no access token.
         std::optional<std::string> legacy_api_key;
         std::optional<std::string> api_key_id;
-        std::optional<std::string> api_secret;
-        std::optional<std::string> passphrase;
+        /// PKCS#8 PEM Ed25519 private key, or a path to that PEM.
+        std::optional<std::string> private_key;
         std::optional<std::string> rest_base_url;
         /// Solana account pubkey (base58). The edge binds the API key to an
         /// account and does not return one. Required for `connect()`. Local
@@ -112,7 +112,7 @@ public:
     PositionsSnapshot get_positions();
 
     /// Live account margin via encrypted `POST /api/v1/account`.
-    AccountMarginUpdate get_account();
+    AccountSummaryUpdate get_account();
 
     /// Encrypted Get Order by venue id. Unknown ids and other accounts are both
     /// `OrderError` `ORDER_NOT_FOUND`.

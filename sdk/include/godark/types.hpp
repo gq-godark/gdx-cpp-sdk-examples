@@ -369,27 +369,29 @@ struct BalanceUpdate {
     uint64_t timestamp = 0;
 };
 
-/// Authoritative account-level margin summary (decimal strings).
-struct AccountMarginSummary {
-    std::string total_collateral;
+/// Account totals from the sequencer risk engine (decimal strings, 8dp collateral).
+struct AccountSummary {
+    std::string cash_balance;
+    std::string unrealized_pnl;
+    std::string equity;
     std::string position_margin;
-    std::string reserved_order_margin;
-    std::string free_collateral;
-    /// Isolated cash locks (no UPL).
-    std::string isolated_margin;
-    /// Isolated cash + isolated UPL, floored per position.
-    std::string isolated_equity;
-    /// Cross position IM (no order holds).
-    std::string cross_im;
+    std::string order_margin;
+    std::string initial_margin;
+    std::string maintenance_margin;
+    std::string available;
+    std::string withdrawable;
+    std::string pending_withdrawals;
+    std::string realized_pnl;
 };
 
-/// Account-margin push / GetAccount snapshot for a user.
-struct AccountMarginUpdate {
+/// Account summary push / GetAccount snapshot. `summary` null means unknown.
+struct AccountSummaryUpdate {
     std::string account;
     /// Deprecated UUID-era alias; mirrors `account`.
     std::string user_uuid;
     uint64_t server_timestamp = 0;
-    std::optional<AccountMarginSummary> summary = std::nullopt;
+    std::optional<AccountSummary> summary = std::nullopt;
+    uint64_t as_of_tx = 0;
 };
 
 /// Margin tier transition / recovery for `(owner, symbol_id)`.

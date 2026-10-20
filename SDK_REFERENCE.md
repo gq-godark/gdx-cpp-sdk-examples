@@ -16,7 +16,7 @@ ABI ownership notes).
 > `godark::GodarkRestClient` also supports encrypted place / modify / cancel,
 > `mass_quote`, `batch_cancel`, `batch_modify`, account snapshots, and public
 > reads. Sample programs place post-only `LIMIT` orders priced from a live mark
-> (at least 500 away, size at most `0.001`, tick 0.5). The SDK also accepts
+> (at least 500 away, size at most `0.001`, on the BTC tick from `/api/v1/instruments`, 0.5 on localnet). The SDK also accepts
 > `MARKET`, `PEG`, `STOP_MARKET`, and `STOP_LIMIT`.
 
 ## Quick Start
@@ -26,13 +26,13 @@ ABI ownership notes).
 
 godark::ClientConfig config;
 config.api_key_id = "gdk_...";
-config.api_secret = "...";
+config.private_key = "-----BEGIN PRIVATE KEY-----\n...";  // PKCS#8 PEM, or a path to it
 config.base_url   = "wss://api.godark-dex.com"; // optional override
 
 godark::GodarkClient client(config);
 client.connect(); // signed API-key websocket login
 
-// sell_px is at least 500 above a live mark, snapped up to the 0.5 tick.
+// sell_px is at least 500 above a live mark, snapped up to the market tick.
 const std::string sell_px = live_post_only_sell;
 auto ack = client.place_order(
     "BTC-USDC-PERP", godark::Side::SELL, godark::OrderType::LIMIT,
@@ -54,8 +54,8 @@ strings) — do not format from floating point at the API boundary.
 The MM examples expect:
 
 - `GODARK_API_KEY_ID` (required)
-- `GODARK_PRIVATE_KEY` (required)
-- `GODARK_PRIVATE_KEY` (required for API key-pair auth)
+- `GODARK_PRIVATE_KEY` (required) — Ed25519 PKCS#8 PEM, or a path to it.
+  `GODARK_PRIVATE_KEY_PATH` also works. There is no passphrase or API secret.
 - `GODARK_ACCOUNT` / `GDX_ACCOUNT` — Solana account pubkey. Required for REST. Local stack: `4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM`
   override for local fixtures; normal auth returns it automatically
 - `GDX_HPKE_STATIC_PUBLIC_KEY` (required for encrypted WebSocket trading) — 64 hex chars; aliases `GDX_HPKE_STATIC_PUBKEY`, `GODARK_HPKE_STATIC_PUBLIC_KEY`
@@ -205,6 +205,7 @@ client.on_settlement_update    = [](const godark::SettlementUpdate& s)    {};
 | `MarginAlert`         | `symbol_id`, `tier`, `margin_ratio_bps`, `liquidation_price_bps`, `recovered`                   | Show / clear the margin-tier banner per `(owner, symbol_id)`. |
 | `FundingRateUpdate`   | `symbol_id`, `current_rate`, `predicted_rate`, `next_funding_time`                              | Update funding ticker / book metadata.               |
 | `SettlementUpdate`    | `batch_id`, `status` (`Submitted` / `Confirmed` / `Failed`), `tx_signature`, `affected_user_uuids[]` | Reconcile settled batches, surface Solana tx links.  |
+| `AccountSummaryUpdate` (`on_account_summary`) | `account`, `server_timestamp`, `as_of_tx`, `summary` (`AccountSummary`: `cash_balance`, `unrealized_pnl`, `equity`, `position_margin`, `order_margin`, `initial_margin`, `maintenance_margin`, `available`, `withdrawable`, `pending_withdrawals`, `realized_pnl`) | Account totals. An empty `summary` means unknown, not zero. Callback only; there is no `try_recv_*` queue. |
 
 Each push has a single bounded queue (default 256). On overflow the oldest item
 is dropped and an error is reported via `on_error`. Both the callback and the
@@ -320,9 +321,9 @@ All enums provide string conversion helpers via `to_string(...)`.
 
 ### WebSocket login and client-order ids
 
-Key-pair `connect()` signs the websocket login (`api_key`, timestamp, Ed25519 of `{timestamp}GET/ws/v1`). Legacy `api_key` is still sent as an opaque login token when the key triple is absent. Protected REST does not mint an access token: each request carries `API-Key`, `API-Timestamp`, and `API-Signature` over `timestamp + METHOD + path + body`. Set `GODARK_ACCOUNT` (local stack `4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM`). `token_scope()` is always empty.
+Key-pair `connect()` signs the websocket login (`api_key`, timestamp, Ed25519 of `{timestamp}GET/ws/v1`). Legacy `api_key` is still sent as an opaque login token when no key pair is set. Protected REST does not mint an access token: each request carries `API-Key`, `API-Timestamp`, and `API-Signature` over `timestamp + METHOD + path + body`. Set `GODARK_ACCOUNT` (local stack `4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM`). `token_scope()` is always empty.
 
-When `client_order_id` is set, it is sealed inside the encrypted place. The sequencer owns the live mapping. There is no `POST /orders/_register_coid`. If the place outcome is unknown, query Get Order by that client id before retrying, then cancel the returned venue order id. Disconnect does not cancel resting orders.
+When `client_order_id` is set, it is sealed inside the encrypted place. The sequencer owns the live mapping. There is no `POST /orders/_register_coid`. If the place outcome is unknown, the SDK queries Get Order by that client id. A found row (TRIGGERED included) is placed. A REJECTED row throws `OrderError` with its catalog name. Confirmed absence throws `OrderError` `ORDER_NOT_FOUND`, so a retry with the same id is safe. Anything else throws `UnknownOutcome`; do not retry blindly. REST HTTP 408, 500, 502, 503, and 504 count as unknown; other statuses throw `HttpError`. With no client id, an unknown outcome throws `UnknownOutcome`. Disconnect does not cancel resting orders. The client answers the edge `{"op":"ping","id":...}` with a matching pong on the same serialized write path, so an idle session stays open.
 
 Note: the SDK enum includes additional order types for compatibility. Sample
 programs place post-only `LIMIT` orders only, priced from a live mark.
@@ -454,7 +455,7 @@ deterministic across CI runs.
 
 **Header:** `<godark/rest_client.hpp>`
 
-`GodarkRestClient` signs protected REST with HMAC (no access token), sends encrypted individual order commands,
+`GodarkRestClient` signs protected REST with Ed25519 (no access token), sends encrypted individual order commands,
 encrypted snapshots, profile/balance reads, and public market-data reads.
 WebSocket remains the primary API and is required for streaming updates and
 the complete market-maker command surface.
@@ -486,7 +487,7 @@ Use `GodarkRestClient::get_account()` instead:
 
 | Method | Path | `request_type` | Reply |
 |---|---|---|---|
-| `get_account()` | `POST /api/v1/account` | `get_account` | `AccountMarginUpdate` (`account` identity + optional `summary`) |
+| `get_account()` | `POST /api/v1/account` | `get_account` | `AccountSummaryUpdate` (`account` identity + optional `summary`; empty means unknown) |
 
 Related snapshot reads:
 

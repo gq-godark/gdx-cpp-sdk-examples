@@ -9,7 +9,7 @@ supports encrypted place / modify / cancel, mass-quote, batch-cancel,
 batch-modify, account snapshots, and public reads.
 
 Sample programs place post-only `LIMIT` orders priced from a live mark (at least
-500 away, size at most `0.001`, tick 0.5). The SDK also accepts `MARKET`.
+500 away, size at most `0.001`, on the BTC tick from `/api/v1/instruments`, 0.5 on localnet). The SDK also accepts `MARKET`.
 
 ## Quick Start
 
@@ -18,13 +18,13 @@ Sample programs place post-only `LIMIT` orders priced from a live mark (at least
 
 godark::ClientConfig config;
 config.api_key_id = "gdk_...";
-config.api_secret = "...";
+config.private_key = "-----BEGIN PRIVATE KEY-----\n...";  // PKCS#8 PEM, or a path to it
 config.base_url   = "wss://api.godark-dex.com"; // optional override
 
 godark::GodarkClient client(config);
 client.connect(); // signed key-pair WebSocket login
 
-// sell_px is at least 500 above a live mark, snapped up to the 0.5 tick.
+// sell_px is at least 500 above a live mark, snapped up to the market tick.
 const std::string sell_px = live_post_only_sell;
 auto ack = client.place_order(
     "BTC-USDC-PERP", godark::Side::SELL, godark::OrderType::LIMIT,
@@ -46,8 +46,8 @@ strings) — do not format from floating point at the API boundary.
 The MM examples expect:
 
 - `GODARK_API_KEY_ID` (required)
-- `GODARK_PRIVATE_KEY` (required)
-- `GODARK_PRIVATE_KEY` (required for API key-pair auth)
+- `GODARK_PRIVATE_KEY` (required) — Ed25519 PKCS#8 PEM, or a path to it.
+  `GODARK_PRIVATE_KEY_PATH` also works. There is no passphrase or API secret.
 - `GODARK_ACCOUNT` / `GDX_ACCOUNT` — Solana account pubkey. Required for REST. Local stack: `4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM`
   override for local fixtures; normal auth returns it automatically
 - `GDX_HPKE_STATIC_PUBLIC_KEY` (required for encrypted WebSocket trading) — 64 hex chars; aliases `GDX_HPKE_STATIC_PUBKEY`, `GODARK_HPKE_STATIC_PUBLIC_KEY`
@@ -135,6 +135,7 @@ client.on_settlement_update    = [](const godark::SettlementUpdate& s)    {};
 | `MarginAlert`         | `symbol_id`, `tier`, `margin_ratio_bps`, `liquidation_price_bps`, `recovered`                   | Show / clear the margin-tier banner per `(owner, symbol_id)`. |
 | `FundingRateUpdate`   | `symbol_id`, `current_rate`, `predicted_rate`, `next_funding_time`                              | Update funding ticker / book metadata.               |
 | `SettlementUpdate`    | `batch_id`, `status` (`Submitted` / `Confirmed` / `Failed`), `tx_signature`, `affected_user_uuids[]` | Reconcile settled batches, surface Solana tx links.  |
+| `AccountSummaryUpdate` (`on_account_summary`) | `account`, `server_timestamp`, `as_of_tx`, `summary` (`AccountSummary`: `cash_balance`, `unrealized_pnl`, `equity`, `position_margin`, `order_margin`, `initial_margin`, `maintenance_margin`, `available`, `withdrawable`, `pending_withdrawals`, `realized_pnl`) | Account totals. An empty `summary` means unknown, not zero. Callback only; there is no `try_recv_*` queue. |
 
 Each push has a single bounded queue (default 256). On overflow the oldest item
 is dropped and an error is reported via `on_error`. Both the callback and the
@@ -205,7 +206,7 @@ Sample programs place post-only `LIMIT` orders only, priced from a live mark.
 
 `PlaceOrderOptions` includes `peg_offset_bps`, `trigger_price`, `take_profit_price`, `stop_loss_price`, and `slippage_bps`. `slippage_bps` is only for `MARKET` and `STOP_MARKET`. `PEG` is not post-only. WebSocket place also accepts `aon`, `min_fill_size` (string), and `expiry_time`.
 
-Key-pair WebSocket login signs `{timestamp}GET/ws/v1` with Ed25519 and sends `api_key`, timestamp, and signature. Protected REST signs each request the same way (`API-Key`, `API-Timestamp`, and `API-Signature`) and does not call `POST /api/v1/auth/token`. Set `GODARK_ACCOUNT`; the edge does not return an account (local stack `4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM`). A client-order id is sealed inside the encrypted place. The sequencer owns the live mapping. There is no `POST /orders/_register_coid`. Query by that id before retrying an unknown place, then cancel the venue order id. Disconnect does not cancel resting orders.
+Key-pair WebSocket login signs `{timestamp}GET/ws/v1` with Ed25519 and sends `api_key`, timestamp, and signature. Protected REST signs each request the same way (`API-Key`, `API-Timestamp`, and `API-Signature`) and does not call `POST /api/v1/auth/token`. Set `GODARK_ACCOUNT`; the edge does not return an account (local stack `4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM`). A client-order id is sealed inside the encrypted place. The sequencer owns the live mapping. There is no `POST /orders/_register_coid`. If the place outcome is unknown, the SDK queries Get Order by that id. A found row (TRIGGERED included) is placed. A REJECTED row throws `OrderError` with its catalog name. Confirmed absence throws `OrderError` `ORDER_NOT_FOUND`, so a retry with the same id is safe. Anything else throws `UnknownOutcome`; do not retry blindly. REST HTTP 408, 500, 502, 503, and 504 count as unknown; other statuses throw `HttpError`. With no client id, an unknown outcome throws `UnknownOutcome`. Disconnect does not cancel resting orders. The client answers the edge `{"op":"ping","id":...}` with a matching pong, so an idle session stays open.
 
 ## Errors
 
@@ -232,7 +233,7 @@ Use `GodarkRestClient::get_account()` for account margin / account info:
 
 | Method | Path | `request_type` | Reply |
 |---|---|---|---|
-| `get_account()` | `POST /api/v1/account` | `get_account` | `AccountMarginUpdate` (`account` identity + optional `summary`) |
+| `get_account()` | `POST /api/v1/account` | `get_account` | `AccountSummaryUpdate` (`account` identity + optional `summary`; empty means unknown) |
 
 ### Available methods
 

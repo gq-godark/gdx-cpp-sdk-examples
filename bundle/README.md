@@ -42,10 +42,9 @@ sudo apt-get install -y \
 Copy `.env.example` to `.env` and set:
 
 - `GODARK_API_KEY_ID`
-- `GODARK_PRIVATE_KEY`
-- `GODARK_PRIVATE_KEY`
+- `GODARK_PRIVATE_KEY` — Ed25519 PKCS#8 PEM, or a path to it (`GODARK_PRIVATE_KEY_PATH` also works)
 
-Public testnet needs only the three credential keys above for hosted testnet; localnet/devnet also require `GDX_HPKE_STATIC_PUBLIC_KEY`.
+Public testnet needs only the two credential keys above for hosted testnet; localnet/devnet also require `GDX_HPKE_STATIC_PUBLIC_KEY`.
 
 Optional:
 
@@ -83,7 +82,7 @@ For isolated local E2E with no open-interest/position mark, set
 `GODARK_LIVE_PRICE` or `GDX_LIVE_PRICE` to the current venue mark. The explicit
 override is authoritative; oracle guards still apply.
 
-Key-pair WebSocket login signs `{timestamp}GET/ws/v1` with Ed25519 and sends `api_key`, timestamp, and signature. Protected REST uses the same HMAC on each request (`API-Key`, `API-Timestamp`, and `API-Signature`) and does not call `POST /api/v1/auth/token`. Set `GODARK_ACCOUNT` for REST (local stack `4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM`). Subscribe to `orders`, `positions`, `volume`, `open_interest`, `funding_rate` (unknown channel throws immediately; no trades or L2 on `/ws/v1`), string prices and sizes, then read a position and cancel.
+Key-pair WebSocket login signs `{timestamp}GET/ws/v1` with Ed25519 and sends `api_key`, timestamp, and signature. Protected REST signs each request with the same Ed25519 key (`API-Key`, `API-Timestamp`, and `API-Signature`) and does not call `POST /api/v1/auth/token`. Set `GODARK_ACCOUNT` for REST (local stack `4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM`). Subscribe to `orders`, `positions`, `volume`, `open_interest`, `funding_rate` (unknown channel throws immediately; no trades or L2 on `/ws/v1`), string prices and sizes, then read a position and cancel.
 
 `slippage_bps` is only for `MARKET` and `STOP_MARKET`. `PEG` is not post-only. WebSocket place also accepts `aon`, `min_fill_size` (string), and `expiry_time`. A client-order id is sealed inside the encrypted place. The sequencer owns the live mapping. There is no `POST /orders/_register_coid`. Query by that id before retrying an unknown place, then cancel the venue order id.
 

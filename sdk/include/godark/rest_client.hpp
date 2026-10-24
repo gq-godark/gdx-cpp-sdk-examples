@@ -51,6 +51,11 @@ public:
         std::unordered_map<std::string, uint64_t> symbol_overrides;
         /// When true, use [`symbol_overrides`] only and skip edge instruments fetch.
         bool explicit_symbol_map = false;
+        /// Deadline for a normal REST call, in seconds. `0` uses 60.
+        int request_timeout_sec = 60;
+        /// Deadline for the one recovery Get Order, in seconds. `0` uses
+        /// [`request_timeout_sec`].
+        int place_recovery_timeout_sec = 60;
     };
 
     explicit GodarkRestClient(Config cfg);
@@ -82,8 +87,10 @@ public:
     /// quote-sized order. Exactly one must be set.
     /// `client_order_id` travels inside the encrypted place body (same id rule
     /// as WebSocket). HTTP 408/500/502/503/504, a timeout, or a network failure
-    /// before a definitive ack queries Get Order by that id, or throws
-    /// `UnknownOutcome` when there is no id. Other HTTP statuses throw `HttpError`.
+    /// after the write starts queries Get Order by that id exactly once, or
+    /// throws `UnknownOutcome` when there is no id. Confirmed absence throws
+    /// `PlaceAbsent`. HTTP 429, 501, and 505 throw `HttpError` and do not query.
+    /// A 429 carries `retry_after_ms` when the edge sends `Retry-After`.
     /// Disconnect does not cancel resting orders.
     OrderAck place_order(const std::string& symbol, Side side, OrderType order_type,
         std::optional<std::string> quantity, std::optional<std::string> price,

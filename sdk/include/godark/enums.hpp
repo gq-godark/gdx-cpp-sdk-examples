@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -371,6 +372,24 @@ inline CancelReason cancel_reason_from_proto(int v) {
     }
 }
 
+/// Unknown optional proto values stay unset. They do not fail the row.
+inline std::optional<CancelReason> known_cancel_reason(int v) {
+    switch (v) {
+        case 1: return CancelReason::USER_REQUESTED;
+        case 2: return CancelReason::IOC_REMAINDER;
+        case 3: return CancelReason::FOK_NOT_FILLED;
+        case 4: return CancelReason::EXPIRED;
+        case 5: return CancelReason::SYSTEM;
+        case 6: return CancelReason::ADL;
+        case 7: return CancelReason::LIQUIDATED_CANCELED;
+        case 8: return CancelReason::MARGIN_CANCELED;
+        case 9: return CancelReason::REDUCE_ONLY;
+        case 10: return CancelReason::STP_EXPIRE_TAKER;
+        case 11: return CancelReason::STP_CANCEL_RESTING;
+        default: return std::nullopt;
+    }
+}
+
 inline int to_proto(CancelReason v) { return static_cast<int>(v); }
 
 // ----- TpslStatus -----
@@ -392,6 +411,16 @@ inline TpslStatus tpsl_status_from_proto(int v) {
     }
 }
 
+inline std::optional<TpslStatus> known_tpsl_status(int v) {
+    switch (v) {
+        case 1: return TpslStatus::PENDING;
+        case 2: return TpslStatus::ACTIVE;
+        case 3: return TpslStatus::TRIGGERED;
+        case 4: return TpslStatus::CANCELLED;
+        default: return std::nullopt;
+    }
+}
+
 // ----- CloseReason -----
 
 enum class CloseReason : int {
@@ -410,6 +439,17 @@ inline CloseReason close_reason_from_proto(int v) {
         case 4: return CloseReason::ADL;
         case 5: return CloseReason::LIQUIDATION;
         default: throw std::invalid_argument("Unknown CloseReason proto value: " + std::to_string(v));
+    }
+}
+
+inline std::optional<CloseReason> known_close_reason(int v) {
+    switch (v) {
+        case 1: return CloseReason::MANUAL;
+        case 2: return CloseReason::TAKE_PROFIT;
+        case 3: return CloseReason::STOP_LOSS;
+        case 4: return CloseReason::ADL;
+        case 5: return CloseReason::LIQUIDATION;
+        default: return std::nullopt;
     }
 }
 

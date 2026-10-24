@@ -29,6 +29,12 @@ include(CMakeFindDependencyMacro)
 find_dependency(Threads REQUIRED)
 find_dependency(Boost REQUIRED COMPONENTS system)
 find_dependency(OpenSSL REQUIRED)
+if(OPENSSL_VERSION VERSION_LESS "3.2" OR NOT EXISTS "${OPENSSL_INCLUDE_DIR}/openssl/hpke.h")
+  message(FATAL_ERROR
+    "OpenSSL ${OPENSSL_VERSION} at ${OPENSSL_INCLUDE_DIR} is not usable.\n"
+    "Configure failed: godark requires OpenSSL 3.2 or newer and openssl/hpke.h.\n"
+    "OpenSSL 3.0 does not provide HPKE. Set OPENSSL_ROOT_DIR to an OpenSSL 3.2+ install.")
+endif()
 find_dependency(Protobuf REQUIRED)
 find_dependency(nlohmann_json CONFIG REQUIRED)
 find_dependency(ZLIB REQUIRED)

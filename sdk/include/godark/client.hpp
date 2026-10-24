@@ -230,11 +230,12 @@ public:
     /// `[A-Za-z0-9_-]` (blank throws `std::invalid_argument`). It is sent inside
     /// the encrypted place body. The sequencer owns the mapping. If this call
     /// times out or the connection drops before a definitive ack, the client
-    /// queries Get Order by that id. A found order (TRIGGERED included) is
-    /// returned. Only an APPLIED Get Order ack with code 2003 is confirmed
-    /// absence: it throws `OrderError` `ORDER_NOT_FOUND` so the caller may retry
-    /// the same id. A busy or failed query throws `UnknownOutcome` and does not
-    /// place again. With no client id, an unknown outcome throws `UnknownOutcome`.
+    /// queries Get Order by that id exactly once. A found order (TRIGGERED
+    /// included) is returned. Only an APPLIED Get Order ack with code 2003 is
+    /// confirmed absence: it throws `PlaceAbsent` (`ORDER_NOT_FOUND`, a kind of
+    /// `OrderError`) so the caller may retry the same id. A busy, rate-limited,
+    /// or failed query throws `UnknownOutcome` and does not place again. With
+    /// no client id, an unknown outcome throws `UnknownOutcome`.
     /// Disconnect does not cancel resting orders.
     OrderAck place_order(
         const std::string& symbol,

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -33,6 +34,14 @@ public:
         : Error(message), error_code(std::move(code)), user_message(std::move(user_msg)) {}
 };
 
+/// Get Order confirmed the place is absent. The code stays `ORDER_NOT_FOUND`,
+/// so a caller that catches `OrderError` still matches. The caller may retry
+/// the same client id.
+class PlaceAbsent : public OrderError {
+public:
+    using OrderError::OrderError;
+};
+
 class ConnectionError : public Error {
 public:
     using Error::Error;
@@ -42,13 +51,20 @@ public:
 /// `"<METHOD> <path> HTTP <status> body=..."` text of the former ConnectionError.
 class HttpError : public ConnectionError {
 public:
-    HttpError(int status, const std::string& message)
-        : ConnectionError(message), status_(status) {}
+    HttpError(int status, const std::string& message,
+              std::optional<std::int64_t> retry_after_ms = std::nullopt)
+        : ConnectionError(message), status_(status), retry_after_ms_(retry_after_ms) {}
 
     [[nodiscard]] int status() const noexcept { return status_; }
 
+    /// `Retry-After` on HTTP 429, in milliseconds. Empty when the header is absent.
+    [[nodiscard]] std::optional<std::int64_t> retry_after_ms() const noexcept {
+        return retry_after_ms_;
+    }
+
 private:
     int status_;
+    std::optional<std::int64_t> retry_after_ms_;
 };
 
 class EncryptionError : public Error {

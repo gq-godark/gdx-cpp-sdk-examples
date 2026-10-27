@@ -48,13 +48,12 @@ int main() {
             cfg.account = account;
         }
     } else if (!live) {
-        std::cerr << "Missing credentials. Set GODARK_API_KEY_ID, GODARK_API_SECRET and "
-                     "GODARK_PASSPHRASE (GDX_* aliases accepted).\n";
+        std::cerr << "Missing credentials. Set GODARK_API_KEY_ID and GODARK_PRIVATE_KEY or "
+                     "GODARK_PRIVATE_KEY_PATH (GDX_* aliases accepted).\n";
         return 1;
     } else {
         cfg.api_key_id = godark_examples::env_first({"GODARK_API_KEY_ID", "GDX_API_KEY_ID"});
-        cfg.api_secret = godark_examples::env_first({"GODARK_API_SECRET", "GDX_API_SECRET"});
-        cfg.passphrase = godark_examples::env_first({"GODARK_PASSPHRASE", "GDX_PASSPHRASE"});
+        cfg.private_key = godark_examples::private_key_env();
     }
     cfg.environment = godark::Environment::Testnet;
     if (std::string edge = godark_examples::resolve_edge_url(); !edge.empty()) {
@@ -83,13 +82,16 @@ int main() {
         cfg.transport.tls_skip_verify = true;
 
     const std::string rest_base = godark_examples::resolve_rest_base();
-    const std::uint64_t symbol_id = godark_examples::btc_symbol_id(rest_base);
+    const auto btc = godark_examples::btc_instrument(rest_base);
+    const std::uint64_t symbol_id = btc.symbol_id;
     if (symbol_id == 0) {
         std::cerr << "No BTC-USDC-PERP instrument; placing nothing\n";
         return 1;
     }
 
-    std::optional<godark_examples::SafeQuotes> quotes;
+    std::optional<godark_examples::SafeQuotes> quotes =
+        godark_examples::quotes_from_explicit_override(btc.tick);
+    if (quotes) godark_examples::print_quotes(*quotes, "explicit_override");
     try {
         godark::GodarkRestClient::Config probe_cfg;
         if (live) {
@@ -99,18 +101,20 @@ int main() {
             if (!rest_base.empty()) probe_cfg.rest_base_url = rest_base;
         }
         godark::GodarkRestClient probe{probe_cfg};
-        if (auto from_oi = godark_examples::quotes_from_open_interest(
-                probe.get_open_interest(), symbol_id)) {
-            quotes = std::move(from_oi);
-            godark_examples::print_quotes(*quotes, "open_interest");
-        } else {
-            probe.connect();
-            if (auto from_pos = godark_examples::quotes_from_positions(
-                    probe.get_positions(), symbol_id)) {
-                quotes = std::move(from_pos);
-                godark_examples::print_quotes(*quotes, "positions_snapshot");
+        if (!quotes) {
+            if (auto from_oi = godark_examples::quotes_from_open_interest(
+                    probe.get_open_interest(), btc)) {
+                quotes = std::move(from_oi);
+                godark_examples::print_quotes(*quotes, "open_interest");
+            } else {
+                probe.connect();
+                if (auto from_pos = godark_examples::quotes_from_positions(
+                        probe.get_positions(), btc)) {
+                    quotes = std::move(from_pos);
+                    godark_examples::print_quotes(*quotes, "positions_snapshot");
+                }
+                probe.disconnect();
             }
-            probe.disconnect();
         }
     } catch (const std::exception& e) {
         std::cerr << "Live mark lookup failed: " << e.what() << "\n";
@@ -146,6 +150,17 @@ int main() {
                   << "  status=" << godark::to_string(u.status)
                   << "  filled=" << u.filled_qty
                   << "  remaining=" << u.remaining_qty;
+        // Exact wire strings. avg_fill_price is execution VWAP, never the
+        // submitted limit on price. A negative trading_fee is a maker rebate.
+        if (u.avg_fill_price) {
+            std::cout << "  avg_fill_price=" << *u.avg_fill_price;
+        }
+        if (u.trading_fee) {
+            std::cout << "  trading_fee=" << *u.trading_fee;
+        }
+        if (u.realized_pnl) {
+            std::cout << "  realized_pnl=" << *u.realized_pnl;
+        }
         if (u.cancel_reason.has_value()) {
             std::cout << "  cancel_reason="
                       << godark::to_string(*u.cancel_reason);

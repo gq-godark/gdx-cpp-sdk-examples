@@ -124,11 +124,10 @@ struct TransportConfig {
 
 struct ClientConfig {
     std::string api_key_id;
-    std::string api_secret;
-    /// User-chosen API key passphrase (required with key pair; also reads
-    /// GODARK_PASSPHRASE / GDX_PASSPHRASE from the environment).
-    std::string passphrase;
-    /// Standalone API key (sent as-is). Use either api_key OR api_key_id+api_secret+passphrase.
+    /// PKCS#8 PEM Ed25519 private key, or a path to that PEM. Also reads
+    /// GODARK_PRIVATE_KEY / GDX_PRIVATE_KEY and the `_PATH` variants.
+    std::string private_key;
+    /// Standalone API key (sent as-is). Use either api_key OR api_key_id+private_key.
     std::string api_key;
     /// Named deployment. Defaults to [`Environment::Testnet`], which supplies
     /// the public testnet edge URL and HPKE pin when those are not set
@@ -227,10 +226,17 @@ public:
     /// `options.quote_notional` for quote-sized orders. Exactly one must be set.
     /// Also accepts AON, `min_fill_size`, and `expiry_time`.
     ///
-    /// When `client_order_id` is set, a successful ack is followed immediately
-    /// by `POST /api/v1/orders/_register_coid` using this place's header
-    /// correlation id (decimal u128). A non-2xx response is thrown. The edge
-    /// arms that correlation only for WebSocket Place.
+    /// `client_order_id`, when set, is trimmed and must be 1-64 chars of
+    /// `[A-Za-z0-9_-]` (blank throws `std::invalid_argument`). It is sent inside
+    /// the encrypted place body. The sequencer owns the mapping. If this call
+    /// times out or the connection drops before a definitive ack, the client
+    /// queries Get Order by that id exactly once. A found order (TRIGGERED
+    /// included) is returned. Only an APPLIED Get Order ack with code 2003 is
+    /// confirmed absence: it throws `PlaceAbsent` (`ORDER_NOT_FOUND`, a kind of
+    /// `OrderError`) so the caller may retry the same id. A busy, rate-limited,
+    /// or failed query throws `UnknownOutcome` and does not place again. With
+    /// no client id, an unknown outcome throws `UnknownOutcome`.
+    /// Disconnect does not cancel resting orders.
     OrderAck place_order(
         const std::string& symbol,
         Side side,
@@ -246,6 +252,18 @@ public:
         std::optional<std::string> client_order_id = std::nullopt);
 
     OrderAck cancel_order(const std::string& order_id, const std::string& symbol);
+
+    /// Encrypted Get Order by venue id. Unknown orders and orders owned by
+    /// another account both throw `OrderError` `ORDER_NOT_FOUND`.
+    PrivateOrder get_order(const std::string& order_id);
+
+    /// Encrypted Get Order with `client_order_id` set and venue `order_id` zero.
+    PrivateOrder get_order_by_client_id(const std::string& client_order_id);
+
+    /// Get Order by client id, then cancel the returned venue order id on the
+    /// row's symbol (`symbol` is the fallback when the row has none). A FILLED,
+    /// CANCELLED, REJECTED, or TRIGGERED row throws `OrderError` and sends no cancel.
+    OrderAck cancel_order_by_client_id(const std::string& client_order_id, const std::string& symbol);
     OrderAck modify_order(const std::string& order_id,
                           const std::string& symbol,
                           std::optional<std::string> new_price = std::nullopt,
@@ -340,10 +358,10 @@ public:
     /// Updated shielded balance for the authenticated user.
     std::function<void(const BalanceUpdate&)> on_balance_update;
     /// Margin tier transitions. The current edge does not emit `margin_alert`.
-    /// Account margin arrives as `account_margin_update`; use `on_account_margin`.
+    /// Account summary arrives as `account_summary_update`; use `on_account_summary`.
     std::function<void(const MarginAlert&)> on_margin_alert;
-    /// Encrypted account-margin push (`account_margin_update`).
-    std::function<void(const AccountMarginUpdate&)> on_account_margin;
+    /// Encrypted account summary push (`account_summary_update`).
+    std::function<void(const AccountSummaryUpdate&)> on_account_summary;
     /// Per-symbol funding-rate ticks.
     std::function<void(const FundingRateUpdate&)> on_funding_rate_update;
     /// Settlement batch lifecycle updates. The current edge does not emit

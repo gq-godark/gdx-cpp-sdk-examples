@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -157,6 +158,9 @@ enum class OrderStatus : int {
     FILLED           = 3,
     CANCELLED        = 4,
     REJECTED         = 5,
+    /// Stop parent after its trigger spawned a child order. Terminal.
+    /// The child venue id is `triggered_order_id`.
+    TRIGGERED        = 6,
 };
 
 inline std::string to_string(OrderStatus v) {
@@ -166,6 +170,7 @@ inline std::string to_string(OrderStatus v) {
         case OrderStatus::FILLED:           return "FILLED";
         case OrderStatus::CANCELLED:        return "CANCELLED";
         case OrderStatus::REJECTED:         return "REJECTED";
+        case OrderStatus::TRIGGERED:        return "TRIGGERED";
     }
     throw std::invalid_argument("Unknown OrderStatus value");
 }
@@ -176,6 +181,7 @@ inline OrderStatus order_status_from_string(std::string_view s) {
     if (s == "FILLED")           return OrderStatus::FILLED;
     if (s == "CANCELLED")        return OrderStatus::CANCELLED;
     if (s == "REJECTED")         return OrderStatus::REJECTED;
+    if (s == "TRIGGERED")        return OrderStatus::TRIGGERED;
     throw std::invalid_argument("Unknown OrderStatus string: " + std::string(s));
 }
 
@@ -186,11 +192,18 @@ inline OrderStatus order_status_from_proto(int v) {
         case 3: return OrderStatus::FILLED;
         case 4: return OrderStatus::CANCELLED;
         case 5: return OrderStatus::REJECTED;
+        case 6: return OrderStatus::TRIGGERED;
         default: throw std::invalid_argument("Unknown OrderStatus proto value: " + std::to_string(v));
     }
 }
 
 inline int to_proto(OrderStatus v) { return static_cast<int>(v); }
+
+/// FILLED, CANCELLED, REJECTED, and TRIGGERED are terminal.
+inline bool is_terminal(OrderStatus v) noexcept {
+    return v == OrderStatus::FILLED || v == OrderStatus::CANCELLED
+        || v == OrderStatus::REJECTED || v == OrderStatus::TRIGGERED;
+}
 
 // ----- OrderUpdateType -----
 
@@ -359,6 +372,85 @@ inline CancelReason cancel_reason_from_proto(int v) {
     }
 }
 
+/// Unknown optional proto values stay unset. They do not fail the row.
+inline std::optional<CancelReason> known_cancel_reason(int v) {
+    switch (v) {
+        case 1: return CancelReason::USER_REQUESTED;
+        case 2: return CancelReason::IOC_REMAINDER;
+        case 3: return CancelReason::FOK_NOT_FILLED;
+        case 4: return CancelReason::EXPIRED;
+        case 5: return CancelReason::SYSTEM;
+        case 6: return CancelReason::ADL;
+        case 7: return CancelReason::LIQUIDATED_CANCELED;
+        case 8: return CancelReason::MARGIN_CANCELED;
+        case 9: return CancelReason::REDUCE_ONLY;
+        case 10: return CancelReason::STP_EXPIRE_TAKER;
+        case 11: return CancelReason::STP_CANCEL_RESTING;
+        default: return std::nullopt;
+    }
+}
+
 inline int to_proto(CancelReason v) { return static_cast<int>(v); }
+
+// ----- TpslStatus -----
+
+enum class TpslStatus : int {
+    PENDING = 1,
+    ACTIVE = 2,
+    TRIGGERED = 3,
+    CANCELLED = 4,
+};
+
+inline TpslStatus tpsl_status_from_proto(int v) {
+    switch (v) {
+        case 1: return TpslStatus::PENDING;
+        case 2: return TpslStatus::ACTIVE;
+        case 3: return TpslStatus::TRIGGERED;
+        case 4: return TpslStatus::CANCELLED;
+        default: throw std::invalid_argument("Unknown TpslStatus proto value: " + std::to_string(v));
+    }
+}
+
+inline std::optional<TpslStatus> known_tpsl_status(int v) {
+    switch (v) {
+        case 1: return TpslStatus::PENDING;
+        case 2: return TpslStatus::ACTIVE;
+        case 3: return TpslStatus::TRIGGERED;
+        case 4: return TpslStatus::CANCELLED;
+        default: return std::nullopt;
+    }
+}
+
+// ----- CloseReason -----
+
+enum class CloseReason : int {
+    MANUAL = 1,
+    TAKE_PROFIT = 2,
+    STOP_LOSS = 3,
+    ADL = 4,
+    LIQUIDATION = 5,
+};
+
+inline CloseReason close_reason_from_proto(int v) {
+    switch (v) {
+        case 1: return CloseReason::MANUAL;
+        case 2: return CloseReason::TAKE_PROFIT;
+        case 3: return CloseReason::STOP_LOSS;
+        case 4: return CloseReason::ADL;
+        case 5: return CloseReason::LIQUIDATION;
+        default: throw std::invalid_argument("Unknown CloseReason proto value: " + std::to_string(v));
+    }
+}
+
+inline std::optional<CloseReason> known_close_reason(int v) {
+    switch (v) {
+        case 1: return CloseReason::MANUAL;
+        case 2: return CloseReason::TAKE_PROFIT;
+        case 3: return CloseReason::STOP_LOSS;
+        case 4: return CloseReason::ADL;
+        case 5: return CloseReason::LIQUIDATION;
+        default: return std::nullopt;
+    }
+}
 
 } // namespace godark

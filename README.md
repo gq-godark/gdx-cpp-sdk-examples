@@ -8,7 +8,7 @@ It includes:
 - a simple **`.env`** workflow (no shell `export` required)
 
 The vendored `sdk/` is rebuilt and parity-checked against upstream
-[`gq-godark/gdx-cpp-sdk`](https://github.com/gq-godark/gdx-cpp-sdk) on every CI
+[`gq-godark/gdx-cpp-sdk`](https://gitlab.prod-env.goquant.io/godark/gdx-cpp-sdk) on every CI
 run; the exact upstream commit is recorded in `sdk/UPSTREAM_REF`. System deps
 (`boost`, `openssl`, `protobuf`, `nlohmann-json`) install from apt or vcpkg as
 usual — only the `godark` SDK itself comes entirely from this repo.
@@ -45,7 +45,7 @@ Before running the examples, complete this setup flow:
 2. Create an account using email sign-up.
 3. Fund your testnet account using the faucet: `https://faucet.godark-dex.com`
 4. In the frontend, go to **Settings → API Key Management** and click **Create API Key**.
-5. Use the generated key ID and secret for your local `.env`.
+5. Use the generated key ID and Ed25519 private key (PKCS#8 PEM) for your local `.env`.
 
 Encrypted trading links `libgodark.a` against **OpenSSL 3.2+** that ships
 `openssl/hpke.h`. Ubuntu’s default `libssl-dev` often does not. Point CMake at
@@ -64,16 +64,21 @@ cp .env.example .env
 Required keys:
 
 - `GODARK_API_KEY_ID`
-- `GODARK_API_SECRET`
-- `GODARK_PASSPHRASE` — required for API key-pair auth.
+- `GODARK_PRIVATE_KEY` — the PKCS#8 PEM, or a path to it. `GODARK_PRIVATE_KEY_PATH`
+  also works. There is no passphrase or API secret.
 
 Optional:
 
 - `GODARK_EDGE_URL` — override the edge URL (default: public testnet `wss://api.godark-dex.com` via the SDK Testnet environment preset). The SDK derives the REST host from this same URL.
-- `GODARK_ACCOUNT` — canonical Solana account pubkey override for local
-  fixtures; normal authentication returns the account automatically through
-  `client.account()`.
+- `GODARK_ACCOUNT` — Solana account pubkey. Required for REST: the edge
+  resolves the account from the API key and does not return it. WebSocket
+  login may still return `account` on the auth ack. Local stack account:
+  `4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM`.
 - `GDX_HPKE_STATIC_PUBLIC_KEY` — sequencer HPKE static public key (64 hex). Required for **localnet/devnet** encrypted trading Aliases: `GDX_HPKE_STATIC_PUBKEY`, `GODARK_HPKE_STATIC_PUBLIC_KEY`, `VITE_GDX_HPKE_STATIC_PUBKEY`.
+- `GODARK_LIVE_PRICE` / `GDX_LIVE_PRICE` — explicit mark override for an
+  isolated live run. When set, trading samples use it before open-interest or
+  position-derived marks; use a current venue mark because oracle guards still
+  apply.
 - `GODARK_TLS_SKIP_VERIFY` — set to `1` / `true` for dev TLS on `wss://`.
 
 Legacy `GDX_*` names are accepted when the matching `GODARK_*` key is unset.
@@ -82,19 +87,29 @@ Legacy `GDX_*` names are accepted when the matching `GODARK_*` key is unset.
 
 ```bash
 GODARK_EDGE_URL=ws://127.0.0.1:13300
-GODARK_API_KEY=test-key-1
-GDX_HPKE_STATIC_PUBLIC_KEY=1d61f116451fdfda1aa4aaf50b7200c3b362d0445bfa2d7ef1f80b3b8881a533
-gdx fund 00000000-0000-4000-8000-000000000001
+GODARK_API_KEY_ID=gdk_...
+GODARK_PRIVATE_KEY_PATH=/path/to/key.pem
+GODARK_ACCOUNT=4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM
+GDX_HPKE_STATIC_PUBLIC_KEY=...
 ```
 
-Copy `VITE_GDX_HPKE_STATIC_PUBKEY` from `gdx-web/.env.localnet` if your pin differs.
+On the local stack, create the user with `POST /internal/dev/users` (the
+`dynamic_user_id` must start with `scale-key-`), then issue a key with
+`POST /internal/dev/api-keys`. Use the returned `key_id` and `private_key`.
+Localnet ticks are BTC 0.5, ETH 0.05, and SOL 0.01; the samples read the tick
+from `/api/v1/instruments`.
+
+WebSocket login signs `GET /ws/v1`. Protected REST signs each request
+(`API-Key`, `API-Timestamp`, and `API-Signature`). There is no
+`POST /api/v1/auth/token`. Copy the HPKE pin from the local sequencer if it
+differs.
 
 ## Install
 
 ### From a released ZIP (recommended for MMs)
 
 Download the latest `gdx-cpp-sdk-vX.Y.Z-build.N.zip` from the
-[Releases tab](https://github.com/gq-godark/gdx-cpp-sdk-examples/releases) and
+[Releases tab](https://gitlab.prod-env.goquant.io/godark/gdx-cpp-sdk-examples/-/releases) and
 unzip it. The archive already contains a prebuilt `sdk/lib/libgodark.a`, vendored
 headers, the CMake package config, the examples, and `README.md` +
 `SDK_REFERENCE.md` at the archive root.
@@ -113,7 +128,7 @@ The top-level `CMakeLists.txt` prepends `sdk/` to `CMAKE_PREFIX_PATH` and runs
 ### From a git clone (development)
 
 ```bash
-git clone https://github.com/gq-godark/gdx-cpp-sdk-examples
+git clone https://gitlab.prod-env.goquant.io/godark/gdx-cpp-sdk-examples.git
 cd gdx-cpp-sdk-examples
 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j
@@ -131,18 +146,20 @@ cmake --build build -j
 
 Environment **names** (values stay in `.env`, never in source):
 
-- `GODARK_API_KEY_ID`, `GODARK_API_SECRET`, `GODARK_PASSPHRASE`
+- `GODARK_API_KEY_ID`, `GODARK_PRIVATE_KEY` (PEM or path) or `GODARK_PRIVATE_KEY_PATH`
 - optional `GODARK_EDGE_URL`, `GODARK_REST_URL`, `GODARK_ACCOUNT`, `GDX_HPKE_STATIC_PUBLIC_KEY`, `GODARK_TLS_SKIP_VERIFY`
 
-**REST auth.** `GodarkRestClient::connect()` posts `api_key_id`, `api_secret`, and `passphrase` to `POST /api/v1/auth/token` and keeps the returned `access_token`. Legacy `GODARK_API_KEY` (local `test-key-*`) is sent as-is.
+**REST auth.** `GodarkRestClient::connect()` does not mint a token. Each protected request sends `API-Key`, `API-Timestamp` (Unix milliseconds), and `API-Signature` (base64 Ed25519). The signed message is `timestamp + METHOD + full path including query + raw body`. Public `GET /api/v1/time`, `/instruments`, and `/rate-limits` stay unsigned. Set `GODARK_ACCOUNT`; the edge does not return one. Local stack: `4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM`.
 
-**WebSocket login.** `GodarkClient::connect()` mints that same REST access token and logs in with it. The socket never carries `key_id:secret:passphrase`.
+Key-pair WebSocket login signs `{timestamp}GET/ws/v1` with the same Ed25519 key and sends `api_key`, timestamp, and signature. It does not mint a REST access token.
 
 **Subscribe.** Trading `subscribe` / `unsubscribe` accept `orders`, `positions`, `volume`, `open_interest`, and `funding_rate`. An unknown channel throws immediately (`ConnectionError`) instead of waiting out the command timeout. `/ws/v1` does not serve trades or L2; order book and trades need the gomarket socket (`GODARK_MARKET_DATA_USE_GOMARKET=1` or `GODARK_MARKET_DATA_WS_URL`).
 
-**Place.** Prices and sizes are `std::string` only (`"0.001"`, `"86705.5"`). There are no `double` overloads. The samples send a post-only limit at least 500 away from a live mark, size at most `0.001`, on the 0.5 tick. `slippage_bps` applies only to `MARKET` and `STOP_MARKET`. `PEG` is not post-only. The full WebSocket place also takes `aon`, `min_fill_size` (decimal string), and `expiry_time`.
+**Place.** Prices and sizes are `std::string` only (`"0.001"`, `"86705.5"`). There are no `double` overloads. The samples send a post-only limit at least 500 away from a live mark, size at most `0.001`, on the BTC tick from `/api/v1/instruments` (0.5 on localnet). `slippage_bps` applies only to `MARKET` and `STOP_MARKET`. `PEG` is not post-only. The full WebSocket place also takes `aon`, `min_fill_size` (decimal string), and `expiry_time`.
 
-**Client-order id.** It is registered only after a successful WebSocket place: `POST /api/v1/orders/_register_coid` with the header correlation id. The local map is updated only after HTTP 200. A 400 (or any non-2xx) is returned to the caller and the id is not stored. REST place forwards the id on the body and does **not** register it.
+**Client-order id.** A bot-generated id is sealed inside the encrypted place. The sequencer owns the live mapping. There is no `POST /orders/_register_coid`. If the place outcome is unknown, query Get Order by that client id before retrying, then cancel the returned venue order id. Disconnect does not cancel resting orders.
+
+**Account.** `GodarkRestClient::get_account()` returns `AccountSummaryUpdate`. Its `summary` holds `AccountSummary` (`cash_balance`, `equity`, `available`, `withdrawable`, and the margin totals), or is empty when the sequencer has not sent totals yet. Empty means unknown, not zero.
 
 **Read a position.** After `subscribe({"positions"})`, use `on_position_update` / `try_recv_position()`, or `GodarkRestClient::get_positions()`.
 
@@ -155,7 +172,7 @@ Environment **names** (values stay in `.env`, never in source):
 | `quickstart` | `examples/quickstart.cpp` | Minimal connect → `subscribe({"orders"})` → post-only LIMIT sell at least 500 above the live mark → cancel that order |
 | `full_trader_example` | `examples/full_trader_example.cpp` | Primary WebSocket reference bot with callbacks, post-only place / modify / cancel, mass-quote / batch-cancel of its own orders, session summary |
 | `full_trader_rest` | `examples/full_trader_rest.cpp` | REST auth, snapshots, and one post-only place / modify / cancel priced from the live mark |
-| `rest_client_example` | `examples/rest_client_example.cpp` | Read-only REST: positions, open orders, account collateral, and public funding / open interest / volume |
+| `rest_client_example` | `examples/rest_client_example.cpp` | Read-only REST: positions, open orders, account summary, and public funding / open interest / volume |
 
 Samples place **post-only `LIMIT`** orders only. They read a live mark (open-interest
 notional/size, or a position snapshot that actually carries a mark) and exit
@@ -188,6 +205,7 @@ Release with the zip attached.
 |------|---------|
 | `sdk/` | Vendored prebuilt SDK: `lib/libgodark.a` + `include/godark/*.hpp` + `lib/cmake/godark/*.cmake` |
 | `sdk/UPSTREAM_REF` | Exact upstream git SHA used to produce `sdk/lib/libgodark.a` |
+| `sdk/lib/libgodark.a.sha256` | SHA-256 of the vendored archive, written by `refresh_sdk.sh` |
 | `bundle/` | MM-facing docs (`README.md`, `SDK_REFERENCE.md`) shipped at the archive root |
 | `examples/` | Example sources (`quickstart.cpp`, `full_trader_example.cpp`) + local `dotenv.hpp` helper |
 | `.env.example` | Credential template copied to `.env` |
@@ -210,7 +228,17 @@ git add sdk/ && git commit -m "chore(sdk): bump pin to $(cut -c1-7 sdk/UPSTREAM_
 ```
 
 The refresh script refuses to run against a dirty upstream worktree and builds
-into a temp dir, so the upstream stays clean. The same script is invoked by
+into a temp dir, so the upstream stays clean. It configures a Release build with
+Ninja, `GODARK_BUILD_TESTS=OFF`, and `GODARK_BUILD_EXAMPLES=OFF`, then writes
+`sdk/lib/libgodark.a.sha256`. Use an OpenSSL with `openssl/hpke.h`
+(`OPENSSL_ROOT_DIR`). Check the vendored archive with:
+
+```bash
+echo "$(cat sdk/lib/libgodark.a.sha256)  sdk/lib/libgodark.a" | sha256sum -c -
+```
+
+A rebuild matches byte for byte only with the same compiler, OpenSSL, protobuf,
+and Boost. `scripts/package.sh` rebuilds from `sdk/UPSTREAM_REF` and compares. The same script is invoked by
 `.github/workflows/auto-bump-sdk-pin.yml` when `gq-godark/gdx-cpp-sdk` fires a
 `gdx-sdk-changed` dispatch — a rolling PR (`auto/bump-sdk-pin`) is opened or
 refreshed automatically, and merging it triggers a new tagged release.

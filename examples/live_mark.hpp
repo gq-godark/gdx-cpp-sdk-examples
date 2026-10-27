@@ -1,8 +1,7 @@
 #pragma once
 
 // Live-mark helpers for the trading samples.
-// Order prices are derived here. GDX_LIVE_PRICE / GODARK_E2E_PRICE are ignored
-// so a stale override cannot cross the book.
+// An explicit live-price override is authoritative for isolated local E2E.
 
 #include "dotenv.hpp"
 
@@ -21,6 +20,8 @@ namespace godark_examples {
 
 inline constexpr const char* kSymbol = "BTC-USDC-PERP";
 inline constexpr const char* kQty = "0.001";
+/// Local gdx-core dev account. The edge resolves it from the API key and does not return it.
+inline constexpr const char* kLocalAccount = "4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM";
 
 struct SafeQuotes {
     std::string sell;
@@ -65,16 +66,20 @@ inline std::string resolve_edge_url() {
     return websocket_edge_url(env_first({"GODARK_EDGE_URL", "GDX_EDGE_URL"}));
 }
 
+/// Ed25519 PKCS#8 PEM, or a path to it.
+inline std::string private_key_env() {
+    return env_first({"GODARK_PRIVATE_KEY", "GDX_PRIVATE_KEY", "GODARK_PRIVATE_KEY_PATH",
+                      "GDX_PRIVATE_KEY_PATH"});
+}
+
 inline bool live_creds_present() {
     return !env_first({"GODARK_API_KEY_ID", "GDX_API_KEY_ID"}).empty()
-        && !env_first({"GODARK_API_SECRET", "GDX_API_SECRET"}).empty()
-        && !env_first({"GODARK_PASSPHRASE", "GDX_PASSPHRASE"}).empty();
+        && !private_key_env().empty();
 }
 
 inline void apply_keypair(godark::GodarkRestClient::Config& cfg) {
     cfg.api_key_id = env_first({"GODARK_API_KEY_ID", "GDX_API_KEY_ID"});
-    cfg.api_secret = env_first({"GODARK_API_SECRET", "GDX_API_SECRET"});
-    cfg.passphrase = env_first({"GODARK_PASSPHRASE", "GDX_PASSPHRASE"});
+    cfg.private_key = private_key_env();
     if (std::string account = env_first({"GODARK_ACCOUNT", "GDX_ACCOUNT"}); !account.empty()) {
         cfg.account = std::move(account);
     }
@@ -85,6 +90,12 @@ inline void apply_keypair(godark::GodarkRestClient::Config& cfg) {
     }
     if (std::string rest = resolve_rest_base(); !rest.empty()) {
         cfg.rest_base_url = std::move(rest);
+    }
+    if (!cfg.account || cfg.account->empty()) {
+        const std::string rest = cfg.rest_base_url.value_or("");
+        if (rest.find("127.0.0.1") != std::string::npos || rest.find("localhost") != std::string::npos) {
+            cfg.account = kLocalAccount;
+        }
     }
 }
 
@@ -122,48 +133,74 @@ inline bool pow10_i128(int n, __int128& out) {
     return true;
 }
 
-inline std::string format_half_ticks(__int128 half) {
-    if (half < 0) return {};
-    const auto whole = static_cast<unsigned long long>(half / 2);
-    if ((half % 2) == 0) return std::to_string(whole);
-    return std::to_string(whole) + ".5";
+/// `n` ticks of `tick_units / 10^tick_scale` as a decimal string.
+inline std::string format_ticks(__int128 n, __int128 tick_units, int tick_scale) {
+    __int128 pow = 0;
+    if (n <= 0 || !pow10_i128(tick_scale, pow)) return {};
+    const __int128 value = n * tick_units;
+    std::string out = std::to_string(static_cast<unsigned long long>(value / pow));
+    std::string frac = std::to_string(static_cast<unsigned long long>(value % pow));
+    if (tick_scale == 0) return out;
+    frac.insert(0, static_cast<std::size_t>(tick_scale) - frac.size(), '0');
+    while (!frac.empty() && frac.back() == '0') frac.pop_back();
+    return frac.empty() ? out : out + "." + frac;
 }
 
-/// `numer/denom` is `2 * mark`. Sell rounds up to the 0.5 tick at or above mark+500.
-/// Buy rounds down to the 0.5 tick at or below mark-500.
-inline std::optional<SafeQuotes> quotes_from_twice_mark(__int128 numer, __int128 denom) {
+/// Mark is `numer/denom`. Sell rounds up to the tick at or above mark+500.
+/// Buy rounds down to the tick at or below mark-500. Modify and ladder steps
+/// are 1.0 in price, rounded up to whole ticks.
+inline std::optional<SafeQuotes> quotes_from_mark(__int128 numer, __int128 denom,
+                                                  std::string_view tick) {
+    __int128 tick_units = 0;
+    int tick_scale = 0;
+    __int128 pow = 0;
     if (denom <= 0 || numer <= 0) return std::nullopt;
-    const __int128 sell_num = numer + 1000 * denom;
-    const __int128 sell_half = (sell_num + denom - 1) / denom;
-    const __int128 buy_num = numer - 1000 * denom;
+    if (!parse_positive_decimal(tick, tick_units, tick_scale) || !pow10_i128(tick_scale, pow)) {
+        return std::nullopt;
+    }
+    // price / tick = price * 10^scale / tick_units
+    const __int128 per_tick = denom * tick_units;
+    const __int128 sell_num = (numer + 500 * denom) * pow;
+    const __int128 sell_n = (sell_num + per_tick - 1) / per_tick;
+    const __int128 buy_num = numer - 500 * denom;
     if (buy_num <= 0) return std::nullopt;
-    const __int128 buy_half = buy_num / denom;
-    if (buy_half < 4 || sell_half <= 0) return std::nullopt;
+    const __int128 buy_n = buy_num * pow / per_tick;
+    const __int128 step = (pow + tick_units - 1) / tick_units;
+    if (buy_n - 2 * step <= 0 || sell_n <= 0) return std::nullopt;
 
     SafeQuotes q;
-    q.sell = format_half_ticks(sell_half);
-    q.buy = format_half_ticks(buy_half);
-    q.buy_modify = format_half_ticks(buy_half - 2);
+    q.sell = format_ticks(sell_n, tick_units, tick_scale);
+    q.buy = format_ticks(buy_n, tick_units, tick_scale);
+    q.buy_modify = format_ticks(buy_n - step, tick_units, tick_scale);
     q.ladder[0] = q.buy;
-    q.ladder[1] = format_half_ticks(buy_half - 2);
-    q.ladder[2] = format_half_ticks(buy_half - 4);
+    q.ladder[1] = q.buy_modify;
+    q.ladder[2] = format_ticks(buy_n - 2 * step, tick_units, tick_scale);
     if (q.sell.empty() || q.buy.empty() || q.buy_modify.empty() || q.ladder[2].empty()) {
         return std::nullopt;
     }
     return q;
 }
 
-inline std::optional<SafeQuotes> quotes_from_mark_string(std::string_view mark) {
+inline std::optional<SafeQuotes> quotes_from_mark_string(std::string_view mark,
+                                                         std::string_view tick) {
     __int128 mant = 0;
     int scale = 0;
     if (!parse_positive_decimal(mark, mant, scale)) return std::nullopt;
     __int128 denom = 0;
     if (!pow10_i128(scale, denom)) return std::nullopt;
-    return quotes_from_twice_mark(2 * mant, denom);
+    return quotes_from_mark(mant, denom, tick);
+}
+
+inline std::optional<SafeQuotes> quotes_from_explicit_override(std::string_view tick) {
+    const std::string mark =
+        env_first({"GODARK_LIVE_PRICE", "GDX_LIVE_PRICE", "GODARK_E2E_PRICE", "GDX_E2E_PRICE"});
+    if (mark.empty()) return std::nullopt;
+    return quotes_from_mark_string(mark, tick);
 }
 
 inline std::optional<SafeQuotes> quotes_from_notional_over_size(std::string_view notional,
-                                                                std::string_view size) {
+                                                                std::string_view size,
+                                                                std::string_view tick) {
     __int128 n_mant = 0;
     __int128 s_mant = 0;
     int n_scale = 0;
@@ -173,8 +210,8 @@ inline std::optional<SafeQuotes> quotes_from_notional_over_size(std::string_view
     __int128 n_pow = 0;
     __int128 s_pow = 0;
     if (!pow10_i128(n_scale, n_pow) || !pow10_i128(s_scale, s_pow)) return std::nullopt;
-    // 2 * (notional/size) = 2 * n_mant * 10^s_scale / (s_mant * 10^n_scale)
-    return quotes_from_twice_mark(2 * n_mant * s_pow, s_mant * n_pow);
+    // notional/size = n_mant * 10^s_scale / (s_mant * 10^n_scale)
+    return quotes_from_mark(n_mant * s_pow, s_mant * n_pow, tick);
 }
 
 inline std::uint64_t json_u64(const nlohmann::json& row, const char* key) {
@@ -206,32 +243,41 @@ inline std::optional<std::string> json_decimal(const nlohmann::json& row, const 
     return std::nullopt;
 }
 
-inline std::uint64_t btc_symbol_id(const std::string& rest_base) {
-    if (rest_base.empty()) return 0;
+struct Instrument {
+    std::uint64_t symbol_id = 0;
+    /// Price tick from the edge. Localnet BTC is 0.5 when the edge omits it.
+    std::string tick = "0.5";
+};
+
+inline Instrument btc_instrument(const std::string& rest_base) {
+    Instrument out;
+    if (rest_base.empty()) return out;
     const auto instruments = godark::load_instruments_from_edge(rest_base);
     const auto it = instruments.find(kSymbol);
-    if (it == instruments.end() || it->second.symbol_id == 0) return 0;
-    return it->second.symbol_id;
+    if (it == instruments.end()) return out;
+    out.symbol_id = it->second.symbol_id;
+    if (!it->second.tick_size.empty()) out.tick = it->second.tick_size;
+    return out;
 }
 
 inline std::optional<SafeQuotes> quotes_from_open_interest(const nlohmann::json& oi,
-                                                           std::uint64_t symbol_id) {
-    if (!oi.is_array() || symbol_id == 0) return std::nullopt;
+                                                           const Instrument& btc) {
+    if (!oi.is_array() || btc.symbol_id == 0) return std::nullopt;
     for (const auto& row : oi) {
-        if (!row.is_object() || json_u64(row, "symbol_id") != symbol_id) continue;
+        if (!row.is_object() || json_u64(row, "symbol_id") != btc.symbol_id) continue;
         const auto notional = json_decimal(row, "oi_ccy");
         const auto size = json_decimal(row, "open_interest");
         if (!notional || !size) continue;
-        if (auto q = quotes_from_notional_over_size(*notional, *size)) return q;
+        if (auto q = quotes_from_notional_over_size(*notional, *size, btc.tick)) return q;
     }
     return std::nullopt;
 }
 
 inline std::optional<SafeQuotes> quotes_from_positions(const godark::PositionsSnapshot& snap,
-                                                       std::uint64_t symbol_id) {
+                                                       const Instrument& btc) {
     for (const auto& row : snap.rows) {
-        if (row.symbol_id != symbol_id || !row.mark_price || row.mark_price->empty()) continue;
-        if (auto q = quotes_from_mark_string(*row.mark_price)) return q;
+        if (row.symbol_id != btc.symbol_id || !row.mark_price || row.mark_price->empty()) continue;
+        if (auto q = quotes_from_mark_string(*row.mark_price, btc.tick)) return q;
     }
     return std::nullopt;
 }

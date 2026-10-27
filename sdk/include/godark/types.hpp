@@ -1,7 +1,9 @@
 #pragma once
 
+#include <cctype>
 #include <cstdint>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -15,6 +17,54 @@ struct OrderAck {
     std::string sequence;
     std::optional<std::string> error_code = std::nullopt;
     std::optional<std::string> error = std::nullopt;
+};
+
+/// Private order row from encrypted `GetOrderReply.order`.
+/// Status and sizes come from the sequencer row, not from an edge pointer.
+inline std::uint64_t parse_positive_decimal_id(const std::string& text) {
+    if (text.empty() || !std::isdigit(static_cast<unsigned char>(text.front()))) {
+        throw std::invalid_argument("invalid decimal id");
+    }
+    std::size_t consumed = 0;
+    unsigned long long value = std::stoull(text, &consumed, 10);
+    if (consumed != text.size()) {
+        throw std::invalid_argument("invalid decimal id");
+    }
+    return static_cast<std::uint64_t>(value);
+}
+
+struct PrivateOrder {
+    std::string order_id;
+    uint64_t symbol_id = 0;
+    std::optional<Side> side = std::nullopt;
+    std::optional<OrderType> order_type = std::nullopt;
+    std::string price;
+    std::string quantity;
+    std::string filled_qty;
+    std::string remaining_qty;
+    std::optional<OrderStatus> order_status = std::nullopt;
+    std::optional<TimeInForce> time_in_force = std::nullopt;
+    uint32_t leverage = 0;
+    uint64_t timestamp = 0;
+    std::vector<uint8_t> correlation_id;
+    std::optional<uint64_t> expiry_time = std::nullopt;
+    bool reduce_only = false;
+    bool post_only = false;
+    std::optional<std::string> take_profit = std::nullopt;
+    std::optional<std::string> stop_loss = std::nullopt;
+    std::optional<TpslStatus> tpsl_status = std::nullopt;
+    std::optional<CloseReason> close_reason = std::nullopt;
+    std::optional<int32_t> peg_offset_bps = std::nullopt;
+    std::optional<std::string> trigger_price = std::nullopt;
+    std::optional<std::string> avg_fill_price = std::nullopt;
+    std::optional<CancelReason> cancel_reason = std::nullopt;
+    std::optional<uint32_t> reject_reason_code = std::nullopt;
+    std::optional<std::string> realized_pnl = std::nullopt;
+    std::optional<std::string> trading_fee = std::nullopt;
+    std::optional<uint64_t> terminal_timestamp = std::nullopt;
+    std::optional<std::string> client_order_id = std::nullopt;
+    /// Set on a TRIGGERED stop parent: venue id of the spawned child.
+    std::optional<uint64_t> triggered_order_id = std::nullopt;
 };
 
 /// Optional place-order flags mirrored from gdx-web / sequencer `PlaceOrderInput`.
@@ -162,6 +212,15 @@ struct OrderUpdate {
     bool post_only = false;
     /// Human-readable update/rejection text (`msg` / `reject_text` on wire).
     std::optional<std::string> msg = std::nullopt;
+    /// Running volume-weighted average fill price. Absent before any fill.
+    /// Exact decimal string from the wire; never the limit price.
+    std::optional<std::string> avg_fill_price = std::nullopt;
+    /// Trading fee on fills. Exact decimal string; negative values are maker rebates.
+    std::optional<std::string> trading_fee = std::nullopt;
+    /// Realized PnL on the fill. Exact decimal string from the wire.
+    std::optional<std::string> realized_pnl = std::nullopt;
+    /// Set when a stop parent becomes TRIGGERED: venue id of the child.
+    std::optional<uint64_t> triggered_order_id = std::nullopt;
 };
 
 struct PositionUpdate {
@@ -310,27 +369,29 @@ struct BalanceUpdate {
     uint64_t timestamp = 0;
 };
 
-/// Authoritative account-level margin summary (decimal strings).
-struct AccountMarginSummary {
-    std::string total_collateral;
+/// Account totals from the sequencer risk engine (decimal strings, 8dp collateral).
+struct AccountSummary {
+    std::string cash_balance;
+    std::string unrealized_pnl;
+    std::string equity;
     std::string position_margin;
-    std::string reserved_order_margin;
-    std::string free_collateral;
-    /// Isolated cash locks (no UPL).
-    std::string isolated_margin;
-    /// Isolated cash + isolated UPL, floored per position.
-    std::string isolated_equity;
-    /// Cross position IM (no order holds).
-    std::string cross_im;
+    std::string order_margin;
+    std::string initial_margin;
+    std::string maintenance_margin;
+    std::string available;
+    std::string withdrawable;
+    std::string pending_withdrawals;
+    std::string realized_pnl;
 };
 
-/// Account-margin push / GetAccount snapshot for a user.
-struct AccountMarginUpdate {
+/// Account summary push / GetAccount snapshot. `summary` null means unknown.
+struct AccountSummaryUpdate {
     std::string account;
     /// Deprecated UUID-era alias; mirrors `account`.
     std::string user_uuid;
     uint64_t server_timestamp = 0;
-    std::optional<AccountMarginSummary> summary = std::nullopt;
+    std::optional<AccountSummary> summary = std::nullopt;
+    uint64_t as_of_tx = 0;
 };
 
 /// Margin tier transition / recovery for `(owner, symbol_id)`.

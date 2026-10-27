@@ -21,6 +21,10 @@ struct InstrumentInfo {
     uint64_t symbol_id = 0;
     uint32_t price_decimals = 8;
     uint32_t quantity_decimals = 8;
+    /// Price step as a decimal string (e.g. "0.5"). Empty when the edge omits it.
+    std::string tick_size;
+    /// Quantity step as a decimal string (e.g. "0.001"). Empty when the edge omits it.
+    std::string lot_size;
 
     InstrumentDecimals decimals() const {
         return InstrumentDecimals{price_decimals, quantity_decimals};

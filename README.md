@@ -198,7 +198,7 @@ Key-pair WebSocket login signs `{timestamp}GET/ws/v1` with the same Ed25519 key 
 
 **Account.** `GodarkRestClient::get_account()` returns `AccountSummaryUpdate`. Its `summary` holds `AccountSummary` (`cash_balance`, `equity`, `available`, `withdrawable`, and the margin totals), or is empty when the sequencer has not sent totals yet. Empty means unknown, not zero.
 
-**Read a position.** After `subscribe({"positions"})`, use `on_position_update` / `try_recv_position()`, or `GodarkRestClient::get_positions()`.
+**Read positions.** After `subscribe({"positions"})`, use `on_positions_snapshot` / `try_recv_positions_snapshot()`, or `GodarkRestClient::get_positions()`.
 
 **Cancel.** `cancel_order(order_id, symbol)` on either client, or `cancel_all_orders` on the WebSocket client.
 

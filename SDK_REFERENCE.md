@@ -169,13 +169,13 @@ consumer site.
 | `subscribe` | `void subscribe(channels)` | `orders`, `positions`, `volume`, `open_interest`, `funding_rate`. Unknown channel throws immediately. No trades or L2 on `/ws/v1`. |
 | `unsubscribe` | `void unsubscribe(channels)` | Unsubscribe |
 | `try_recv_order` | `std::optional<OrderUpdate> try_recv_order()` | Non-blocking pull from order queue |
-| `try_recv_position` | `std::optional<PositionUpdate> try_recv_position()` | Non-blocking pull from position queue |
+| `try_recv_positions_snapshot` | `std::optional<PositionsSnapshot> try_recv_positions_snapshot()` | Non-blocking pull from positions snapshot queue |
+| `try_recv_tpsl_update` | `std::optional<TpslUpdate> try_recv_tpsl_update()` | TP/SL lifecycle pushes |
 
 ### Callbacks
 
 ```cpp
 client.on_order_update    = [](const godark::OrderUpdate& u)     {};
-client.on_position_update = [](const godark::PositionUpdate& u)  {};
 client.on_reconnect       = []()                                 {};
 client.on_error           = [](const godark::Error& e)           {};
 ```
@@ -190,6 +190,7 @@ non-blocking `try_recv_*()` queue (return type `std::optional<T>`):
 
 ```cpp
 client.on_positions_snapshot   = [](const godark::PositionsSnapshot& s)   {};
+client.on_tpsl_update          = [](const godark::TpslUpdate& u)          {};
 client.on_system_health        = [](const godark::SystemHealthUpdate& h)  {};
 client.on_balance_update       = [](const godark::BalanceUpdate& b)       {};
 client.on_account_summary      = [](const godark::AccountSummaryUpdate& a) {};
@@ -268,16 +269,6 @@ A positive value is a fee charged. A negative `trading_fee` is a maker rebate.
 
 `realized_pnl` is `std::optional<std::string>` (`std::nullopt` when absent).
 
-### PositionUpdate
-
-Per-fill delta. Use this stream to drive incremental P&L / position
-accounting between `PositionsSnapshot` refreshes.
-
-Includes position lifecycle fields such as:
-`account`, `symbol_id`, `side`, `update_type`,
-`size`, `entry_price`, `previous_size`, `fill_price`, `fill_qty`,
-`correlation_id`, `timestamp`.
-
 ### PositionRow / PositionsSnapshot
 
 `PositionsSnapshot` is the periodic/event-triggered authoritative view of
@@ -307,7 +298,6 @@ all open positions for the authenticated user. `rows` holds one
 - `TimeInForce`: `GTC`, `IOC`, `FOK`, `GTD`
 - `OrderStatus`: `NEW`, `PARTIALLY_FILLED`, `FILLED`, `CANCELLED`, `REJECTED`
 - `OrderUpdateType`: `OPEN`, `FILLED`, `PARTIALLY_FILLED`, `CANCELLED`, `REJECTED`, `MODIFIED`, `CANCEL_REJECTED`, `MODIFY_REJECTED`
-- `PositionUpdateType`: `SNAPSHOT`, `OPEN`, `INCREASE`, `DECREASE`, `CLOSE`, `FUNDING_APPLIED`
 - `CancelReason`: `USER_REQUESTED`, `IOC_REMAINDER`, `FOK_NOT_FILLED`, `EXPIRED`, `SYSTEM`, `ADL`, `LIQUIDATED_CANCELED`, `MARGIN_CANCELED`, `REDUCE_ONLY`, `STP_EXPIRE_TAKER`, `STP_CANCEL_RESTING`
 - `PositionsSnapshotSource`: `Unspecified`, `Initial`, `Periodic`, `Event`
 

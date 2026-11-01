@@ -29,15 +29,7 @@ int main() {
     const std::string url_env = godark_examples::resolve_edge_url();
 
     godark::ClientConfig config;
-    const std::string legacy =
-        godark_examples::env_first({"GODARK_API_KEY", "GDX_API_KEY"});
-    if (!legacy.empty() && key_id_env.empty()) {
-        config.api_key = legacy;
-        if (auto uid = godark_examples::env_first({"GODARK_USER_UUID", "GDX_USER_UUID"});
-            !uid.empty()) {
-            config.user_uuid = uid;
-        }
-    } else if (key_id_env.empty() || secret_env.empty()) {
+    if (key_id_env.empty() || secret_env.empty()) {
         std::cerr << "Set GODARK_API_KEY_ID and GODARK_PRIVATE_KEY or GODARK_PRIVATE_KEY_PATH "
                      "(GDX_* aliases accepted)\n";
         return 1;
@@ -77,12 +69,7 @@ int main() {
     if (quotes) godark_examples::print_quotes(*quotes, "explicit_override");
     try {
         godark::GodarkRestClient::Config probe_cfg;
-        if (!key_id_env.empty()) {
-            godark_examples::apply_keypair(probe_cfg);
-        } else {
-            probe_cfg.legacy_api_key = legacy;
-            if (!rest_base.empty()) probe_cfg.rest_base_url = rest_base;
-        }
+        godark_examples::apply_keypair(probe_cfg);
         godark::GodarkRestClient probe{probe_cfg};
         if (!quotes) {
             if (auto from_oi = godark_examples::quotes_from_open_interest(

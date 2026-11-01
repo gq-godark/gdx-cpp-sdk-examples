@@ -3,6 +3,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 
 #include <nlohmann/json_fwd.hpp>
@@ -12,22 +13,20 @@
 
 namespace godark {
 
-/// Strip edge `/ws` suffixes and append `/ws/gomarket` (WebSocket scheme).
-GODARK_API std::string gomarket_ws_url(const std::string& base_url);
+/// Public channels served on `/ws/v1`: `volume`, `open_interest`, `funding_rate`.
+GODARK_API const std::set<std::string>& public_market_data_channels();
 
-/// Resolve the market-data WebSocket URL.
-/// Hosted edges default to `/ws/v1`. Override with `GODARK_MARKET_DATA_WS_URL`,
-/// or set `GODARK_MARKET_DATA_USE_GOMARKET=1` for `/ws/gomarket`.
-GODARK_API std::string resolve_market_data_ws_url(const std::string& base_url);
+/// The `/ws/v1` URL for `base_url`.
+GODARK_API std::string market_data_ws_url(const std::string& base_url);
 
-/// Map a market-data JSON message to callback key `channel:symbol`.
+/// The public channel a market-data frame belongs to, or nullopt for control frames.
 GODARK_API std::optional<std::string> subscription_callback_key(const nlohmann::json& msg);
 
-/// Public market-data WebSocket client (order book, trades, public edge feeds).
+/// Public market-data client for the edge `/ws/v1` channels (no auth). GoDark is
+/// a darkpool: there is no public order book or trade tape.
 class GODARK_API MarketDataClient {
 public:
-    /// Construct with a base URL. Resolved via `resolve_market_data_ws_url`
-    /// (default `/ws/v1`).
+    /// Construct with a base URL; the client connects to its `/ws/v1`.
     explicit MarketDataClient(const std::string& base_url);
     /// Construct with a transport configuration. `transport.tls_skip_verify=true`
     /// disables peer-certificate verification for the `wss://` handshake (dev /
@@ -50,17 +49,11 @@ public:
 
     bool is_connected() const;
 
-    void subscribe_orderbook(
-        const std::string& symbol,
-        std::function<void(const nlohmann::json&)> callback);
-    void subscribe_trades(
-        const std::string& symbol,
-        std::function<void(const nlohmann::json&)> callback);
-    /// Public edge channel on `/ws/v1`: `volume`, `open_interest`, `funding_rate`.
+    /// Subscribe to `volume`, `open_interest` or `funding_rate`.
     void subscribe_public_channel(
         const std::string& channel,
         std::function<void(const nlohmann::json&)> callback);
-    void unsubscribe(const std::string& channel, const std::string& symbol);
+    void unsubscribe_public_channel(const std::string& channel);
 
 private:
 #if defined(GODARK_ENABLE_TEST_PEER)

@@ -122,9 +122,8 @@ non-blocking `try_recv_*()` queue (return type `std::optional<T>`):
 client.on_positions_snapshot   = [](const godark::PositionsSnapshot& s)   {};
 client.on_system_health        = [](const godark::SystemHealthUpdate& h)  {};
 client.on_balance_update       = [](const godark::BalanceUpdate& b)       {};
-client.on_margin_alert         = [](const godark::MarginAlert& a)         {};
+client.on_account_summary      = [](const godark::AccountSummaryUpdate& a) {};
 client.on_funding_rate_update  = [](const godark::FundingRateUpdate& f)   {};
-client.on_settlement_update    = [](const godark::SettlementUpdate& s)    {};
 ```
 
 | Push                  | Field highlights                                                                                | Typical use                                          |
@@ -132,9 +131,8 @@ client.on_settlement_update    = [](const godark::SettlementUpdate& s)    {};
 | `PositionsSnapshot`   | `rows[]` (`PositionRow{symbol_id, side, size, entry_price, mark_price, unrealized_pnl, ...}`), `source` (`Initial` / `Periodic` / `Event`) | Hydrate the open-positions table on connect; refresh every ~5s. |
 | `SystemHealthUpdate`  | `total_nodes`, `ready`, `degraded`, `accepting_orders`                                          | Display node-cluster status; pause submissions if `accepting_orders == false`. |
 | `BalanceUpdate`       | `shielded_balance_raw` (raw lamports-style integer)                                             | Refresh the wallet/equity widget after each fill or settlement. |
-| `MarginAlert`         | `symbol_id`, `tier`, `margin_ratio_bps`, `liquidation_price_bps`, `recovered`                   | Show / clear the margin-tier banner per `(owner, symbol_id)`. |
+| `AccountSummaryUpdate` | `account`, `server_timestamp`, `summary` (optional `AccountSummary`), `as_of_tx` | Account totals; an empty summary means they are not known yet |
 | `FundingRateUpdate`   | `symbol_id`, `current_rate`, `predicted_rate`, `next_funding_time`                              | Update funding ticker / book metadata.               |
-| `SettlementUpdate`    | `batch_id`, `status` (`Submitted` / `Confirmed` / `Failed`), `tx_signature`, `affected_user_uuids[]` | Reconcile settled batches, surface Solana tx links.  |
 | `AccountSummaryUpdate` (`on_account_summary`) | `account`, `server_timestamp`, `as_of_tx`, `summary` (`AccountSummary`: `cash_balance`, `unrealized_pnl`, `equity`, `position_margin`, `order_margin`, `initial_margin`, `maintenance_margin`, `available`, `withdrawable`, `pending_withdrawals`, `realized_pnl`) | Account totals. An empty `summary` means unknown, not zero. Callback only; there is no `try_recv_*` queue. |
 
 Each push has a single bounded queue (default 256). On overflow the oldest item
@@ -215,7 +213,7 @@ Key-pair WebSocket login signs `{timestamp}GET/ws/v1` with Ed25519 and sends `ap
 All SDK exceptions inherit from `godark::Error`:
 
 - `AuthenticationError`
-- `SessionError` — HPKE setup handshake or rekey failure
+- `SessionError` — HPKE setup handshake failed (also after `session_invalidated`)
 - `OrderError` — also carries `std::optional<std::string> error_code` with the
   symbolic reason (e.g. `"PRICE_DEVIATION_TOO_LARGE"`, `"MARGIN_INSUFFICIENT"`).
   See `quickstart.cpp` for the catch-and-print pattern.
@@ -239,12 +237,11 @@ Use `GodarkRestClient::get_account()` for account margin / account info:
 
 | Category | Methods |
 |---|---|
-| Lifecycle / identity | `connect`, `disconnect`, `is_session_established`, `account` (`token_scope` is always empty) |
+| Lifecycle / identity | `connect`, `disconnect`, `is_session_established`, `account` |
 | Individual orders | `place_order`, `modify_order`, `cancel_order`, `cancel_order_by_client_id` |
 | Batches | `mass_quote`, `batch_cancel`, `batch_modify` |
 | Order reads | `get_order`, `get_order_by_client_id`, `await_terminal_status` |
 | Account state | `get_account`, `get_open_orders`, `get_positions`, `update_leverage`; current edge leverage reads are unsupported (`GET /api/v1/leverage` is 405) |
-| Profile / balance | `get_me`, `get_balance`, `get_my_balance` (browser-session routes; API keys are refused on current edge) |
 | Public market data | `get_funding_rates`, `get_open_interest`, `get_volume` |
 
 REST exposes `mass_quote`, `batch_cancel`, and `batch_modify` as well as individual place / modify / cancel. Streaming updates stay on `GodarkClient`. REST place seals `client_order_id` inside the encrypted body.

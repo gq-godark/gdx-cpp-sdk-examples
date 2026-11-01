@@ -38,16 +38,8 @@ int main() {
     std::cout << "Sample orders: post-only LIMIT, priced from the live mark\n";
 
     godark::ClientConfig cfg;
-    const std::string legacy =
-        godark_examples::env_first({"GODARK_API_KEY", "GDX_API_KEY"});
     const bool live = godark_examples::live_creds_present();
-    if (!live && !legacy.empty()) {
-        cfg.api_key = legacy;
-        if (auto account = godark_examples::env_first({"GODARK_ACCOUNT", "GDX_ACCOUNT"});
-            !account.empty()) {
-            cfg.account = account;
-        }
-    } else if (!live) {
+    if (!live) {
         std::cerr << "Missing credentials. Set GODARK_API_KEY_ID and GODARK_PRIVATE_KEY or "
                      "GODARK_PRIVATE_KEY_PATH (GDX_* aliases accepted).\n";
         return 1;
@@ -94,12 +86,7 @@ int main() {
     if (quotes) godark_examples::print_quotes(*quotes, "explicit_override");
     try {
         godark::GodarkRestClient::Config probe_cfg;
-        if (live) {
-            godark_examples::apply_keypair(probe_cfg);
-        } else {
-            probe_cfg.legacy_api_key = legacy;
-            if (!rest_base.empty()) probe_cfg.rest_base_url = rest_base;
-        }
+        godark_examples::apply_keypair(probe_cfg);
         godark::GodarkRestClient probe{probe_cfg};
         if (!quotes) {
             if (auto from_oi = godark_examples::quotes_from_open_interest(
@@ -137,9 +124,8 @@ int main() {
     int snapshot_count = 0;
     int health_count = 0;
     int balance_count = 0;
-    int margin_count = 0;
+    int account_count = 0;
     int funding_count = 0;
-    int settle_count = 0;
     int leverage_count = 0;
     int error_count = 0;
 
@@ -201,12 +187,12 @@ int main() {
         std::cout << "BAL    shielded_raw=" << b.shielded_balance_raw << "\n";
     };
 
-    client.on_margin_alert = [&](const godark::MarginAlert& a) {
-        ++margin_count;
-        std::cout << "MARGIN symbol=" << a.symbol_id
-                  << "  tier=" << a.tier
-                  << "  ratio_bps=" << a.margin_ratio_bps
-                  << (a.recovered ? "  (recovered)" : "") << "\n";
+    client.on_account_summary = [&](const godark::AccountSummaryUpdate& a) {
+        ++account_count;
+        if (a.summary) {
+            std::cout << "ACCOUNT equity=" << a.summary->equity
+                      << "  available=" << a.summary->available << "\n";
+        }
     };
 
     client.on_funding_rate_update = [&](const godark::FundingRateUpdate& f) {
@@ -214,13 +200,6 @@ int main() {
         std::cout << "FUND   symbol=" << f.symbol_id
                   << "  rate=" << f.funding_rate
                   << "  last=" << f.last_funding_rate << "\n";
-    };
-
-    client.on_settlement_update = [&](const godark::SettlementUpdate& s) {
-        ++settle_count;
-        std::cout << "SETTLE batch=" << s.batch_id
-                  << "  status=" << static_cast<int>(s.status)
-                  << "  users=" << s.affected_user_uuids.size() << "\n";
     };
 
     client.on_leverage_settings = [&](const godark::LeverageSettings& ls) {
@@ -435,11 +414,7 @@ int main() {
     bool opened = false;
     try {
         godark::GodarkRestClient::Config rest_cfg;
-        if (live) godark_examples::apply_keypair(rest_cfg);
-        else {
-            rest_cfg.legacy_api_key = legacy;
-            if (!rest_base.empty()) rest_cfg.rest_base_url = rest_base;
-        }
+        godark_examples::apply_keypair(rest_cfg);
         godark::GodarkRestClient rest{rest_cfg};
         rest.connect();
         for (const auto& row : rest.get_positions().rows) {
@@ -479,9 +454,8 @@ int main() {
               << "  Positions snapshots received:          " << snapshot_count << "\n"
               << "  System health pulses received:         " << health_count << "\n"
               << "  Balance updates received:              " << balance_count << "\n"
-              << "  Margin alerts received:                " << margin_count << "\n"
+              << "  Account summaries received:            " << account_count << "\n"
               << "  Funding rate updates received:         " << funding_count << "\n"
-              << "  Settlement updates received:           " << settle_count << "\n"
               << "  Leverage settings pushes received:     " << leverage_count << "\n"
               << "  Non-fatal errors received:             " << error_count << "\n"
               << sep << "\n";

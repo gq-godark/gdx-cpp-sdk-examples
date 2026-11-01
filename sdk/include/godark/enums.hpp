@@ -216,6 +216,8 @@ enum class OrderUpdateType : int {
     MODIFIED         = 6,
     CANCEL_REJECTED  = 7,
     MODIFY_REJECTED  = 8,
+    /// Received and recorded by the sequencer; validation pending, not on the book.
+    ACK              = 9,
 };
 
 inline std::string to_string(OrderUpdateType v) {
@@ -228,6 +230,7 @@ inline std::string to_string(OrderUpdateType v) {
         case OrderUpdateType::MODIFIED:         return "MODIFIED";
         case OrderUpdateType::CANCEL_REJECTED:  return "CANCEL_REJECTED";
         case OrderUpdateType::MODIFY_REJECTED:  return "MODIFY_REJECTED";
+        case OrderUpdateType::ACK:              return "ACK";
     }
     throw std::invalid_argument("Unknown OrderUpdateType value");
 }
@@ -241,6 +244,7 @@ inline OrderUpdateType order_update_type_from_string(std::string_view s) {
     if (s == "MODIFIED")         return OrderUpdateType::MODIFIED;
     if (s == "CANCEL_REJECTED")  return OrderUpdateType::CANCEL_REJECTED;
     if (s == "MODIFY_REJECTED")  return OrderUpdateType::MODIFY_REJECTED;
+    if (s == "ACK")              return OrderUpdateType::ACK;
     throw std::invalid_argument("Unknown OrderUpdateType string: " + std::string(s));
 }
 
@@ -254,6 +258,7 @@ inline OrderUpdateType order_update_type_from_proto(int v) {
         case 6: return OrderUpdateType::MODIFIED;
         case 7: return OrderUpdateType::CANCEL_REJECTED;
         case 8: return OrderUpdateType::MODIFY_REJECTED;
+        case 9: return OrderUpdateType::ACK;
         default: throw std::invalid_argument("Unknown OrderUpdateType proto value: " + std::to_string(v));
     }
 }
@@ -321,6 +326,8 @@ enum class CancelReason : int {
     REDUCE_ONLY    = 9,
     STP_EXPIRE_TAKER = 10,
     STP_CANCEL_RESTING = 11,
+    /// The taker's minimum fill size could not be met by the rest of the book.
+    MIN_FILL_REMAINDER = 12,
 };
 
 inline std::string to_string(CancelReason v) {
@@ -336,6 +343,7 @@ inline std::string to_string(CancelReason v) {
         case CancelReason::REDUCE_ONLY:    return "REDUCE_ONLY";
         case CancelReason::STP_EXPIRE_TAKER: return "STP_EXPIRE_TAKER";
         case CancelReason::STP_CANCEL_RESTING: return "STP_CANCEL_RESTING";
+        case CancelReason::MIN_FILL_REMAINDER: return "MIN_FILL_REMAINDER";
     }
     throw std::invalid_argument("Unknown CancelReason value");
 }
@@ -352,6 +360,7 @@ inline CancelReason cancel_reason_from_string(std::string_view s) {
     if (s == "REDUCE_ONLY")    return CancelReason::REDUCE_ONLY;
     if (s == "STP_EXPIRE_TAKER") return CancelReason::STP_EXPIRE_TAKER;
     if (s == "STP_CANCEL_RESTING") return CancelReason::STP_CANCEL_RESTING;
+    if (s == "MIN_FILL_REMAINDER") return CancelReason::MIN_FILL_REMAINDER;
     throw std::invalid_argument("Unknown CancelReason string: " + std::string(s));
 }
 
@@ -368,6 +377,7 @@ inline CancelReason cancel_reason_from_proto(int v) {
         case 9: return CancelReason::REDUCE_ONLY;
         case 10: return CancelReason::STP_EXPIRE_TAKER;
         case 11: return CancelReason::STP_CANCEL_RESTING;
+        case 12: return CancelReason::MIN_FILL_REMAINDER;
         default: throw std::invalid_argument("Unknown CancelReason proto value: " + std::to_string(v));
     }
 }

@@ -188,8 +188,6 @@ struct OrderUpdate {
     std::string order_id;
     /// Solana account pubkey (base58).
     std::string account;
-    /// Deprecated UUID-era alias; mirrors `account`.
-    std::string user_uuid;
     int64_t symbol_id;
     Side side;
     OrderStatus status;
@@ -206,7 +204,7 @@ struct OrderUpdate {
     std::optional<std::string> stop_loss = std::nullopt;
     std::optional<std::string> trigger_price = std::nullopt;
     std::optional<int32_t> peg_offset_bps = std::nullopt;
-    int64_t correlation_id = 0;
+    std::vector<uint8_t> correlation_id;  // big-endian u128
     int64_t timestamp = 0;
     bool reduce_only = false;
     bool post_only = false;
@@ -225,8 +223,6 @@ struct OrderUpdate {
 
 struct PositionUpdate {
     std::string account;
-    /// Deprecated UUID-era alias; mirrors `account`.
-    std::string user_uuid;
     int64_t symbol_id;
     Side side;
     PositionUpdateType update_type;
@@ -235,7 +231,7 @@ struct PositionUpdate {
     std::string previous_size = "0";
     std::string fill_price = "0";
     std::string fill_qty = "0";
-    int64_t correlation_id = 0;
+    std::vector<uint8_t> correlation_id;  // big-endian u128
     int64_t timestamp = 0;
 };
 
@@ -246,26 +242,8 @@ struct LeverageSetting {
 
 struct LeverageSettings {
     std::string account;
-    /// Deprecated UUID-era alias; mirrors `account`.
-    std::string user_uuid;
     std::vector<LeverageSetting> settings;
     uint64_t server_timestamp = 0;
-};
-
-struct MeProfile {
-    std::string id;
-    std::string dynamic_user_id;
-    std::string email;
-    std::string wallet_address;
-    std::string referral_code;
-    std::string tier;
-};
-
-struct Balance {
-    uint64_t wallet_usdt_raw = 0;
-    uint64_t pending_deposits_raw = 0;
-    uint64_t shielded_balance_raw = 0;
-    double wallet_usdt_ui = 0.0;
 };
 
 // ---------------------------------------------------------------------------
@@ -308,15 +286,13 @@ struct PositionRow {
 /// Full per-user positions batch (initial / periodic / event-triggered).
 struct PositionsSnapshot {
     std::string account;
-    /// Deprecated UUID-era alias; mirrors `account`.
-    std::string user_uuid;
     std::vector<PositionRow> rows;
     /// Sequencer wall-clock (ns) when the batch was assembled.
     uint64_t server_timestamp = 0;
     PositionsSnapshotSource source = PositionsSnapshotSource::Unspecified;
     /// Echoed from the original `SubscribePositions` request — present on
     /// `Initial` snapshots only.
-    std::optional<int64_t> correlation_id = std::nullopt;
+    std::optional<std::vector<uint8_t>> correlation_id;  // big-endian u128
 };
 
 /// One resting order row inside an [`OpenOrdersSnapshot`].
@@ -346,7 +322,7 @@ struct OpenOrderRow {
 struct OpenOrdersSnapshot {
     std::vector<OpenOrderRow> rows;
     uint64_t server_timestamp = 0;
-    int64_t correlation_id = 0;
+    std::vector<uint8_t> correlation_id;  // big-endian u128
 };
 
 /// Unified component health report routed via the trading WS.
@@ -363,8 +339,6 @@ struct SystemHealthUpdate {
 /// Updated shielded balance for the authenticated user.
 struct BalanceUpdate {
     std::string account;
-    /// Deprecated UUID-era alias; mirrors `account`.
-    std::string user_uuid;
     uint64_t shielded_balance_raw = 0;
     uint64_t timestamp = 0;
 };
@@ -387,26 +361,9 @@ struct AccountSummary {
 /// Account summary push / GetAccount snapshot. `summary` null means unknown.
 struct AccountSummaryUpdate {
     std::string account;
-    /// Deprecated UUID-era alias; mirrors `account`.
-    std::string user_uuid;
     uint64_t server_timestamp = 0;
     std::optional<AccountSummary> summary = std::nullopt;
     uint64_t as_of_tx = 0;
-};
-
-/// Margin tier transition / recovery for `(owner, symbol_id)`.
-struct MarginAlert {
-    std::string owner;
-    uint64_t symbol_id = 0;
-    uint32_t tier = 0;
-    uint32_t margin_ratio_bps = 0;
-    std::string mark_price;
-    std::string liquidation_price;
-    int64_t ts = 0;
-    uint64_t state_version = 0;
-    /// True when the position recovered to `Healthy` — UI clears the tier
-    /// badge for this `(owner, symbol_id)`.
-    bool recovered = false;
 };
 
 /// Funding rate tick for a symbol.
@@ -420,21 +377,4 @@ struct FundingRateUpdate {
 };
 
 /// Status of a settlement batch tx.
-/// Mirrors `gdx.sequencer.v1.SettlementBatchStatus`.
-enum class SettlementBatchStatus : int {
-    Unspecified = 0,
-    Submitted = 1,
-    Confirmed = 2,
-    Failed = 3,
-};
-
-/// Settlement batch lifecycle update from the sequencer.
-struct SettlementUpdate {
-    uint64_t batch_id = 0;
-    SettlementBatchStatus status = SettlementBatchStatus::Unspecified;
-    std::string tx_signature;
-    uint64_t timestamp = 0;
-    std::vector<std::string> affected_user_uuids;
-};
-
 } // namespace godark

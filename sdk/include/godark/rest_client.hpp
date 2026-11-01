@@ -29,10 +29,8 @@ class RestTransport;
 class GODARK_API GodarkRestClient {
 public:
     struct Config {
-        /// Either `legacy_api_key` (opaque WebSocket-style token; cannot sign REST)
-        /// OR (`api_key_id` + `private_key`). Protected REST requires the key
-        /// pair. Each request is Ed25519-signed; there is no access token.
-        std::optional<std::string> legacy_api_key;
+        /// `api_key_id` + `private_key`. Each protected request is
+        /// Ed25519-signed; there is no access token.
         std::optional<std::string> api_key_id;
         /// PKCS#8 PEM Ed25519 private key, or a path to that PEM.
         std::optional<std::string> private_key;
@@ -41,8 +39,6 @@ public:
         /// account and does not return one. Required for `connect()`. Local
         /// stack account: `4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM`.
         std::optional<std::string> account;
-        /// Deprecated UUID-era alias, used only when `account` is unset.
-        std::optional<std::string> user_uuid;
         /// Pinned sequencer HPKE public key (hex). Resolves as: this field >
         /// `GDX_HPKE_STATIC_PUBLIC_KEY` (and aliases) > baked pin inferred from
         /// [`rest_base_url`] (Testnet/Devnet); Localnet has no baked pin.
@@ -68,10 +64,6 @@ public:
 
     [[nodiscard]] bool is_session_established() const;
     [[nodiscard]] std::optional<std::string> account() const;
-    /// Deprecated compatibility alias for [`account()`].
-    [[nodiscard]] std::optional<std::string> user_uuid() const;
-    /// Always empty. The edge does not issue a REST access token or scope.
-    [[nodiscard]] std::optional<std::string> token_scope() const;
 
     void connect();
     void disconnect();
@@ -100,15 +92,13 @@ public:
 
     OrderAck cancel_order(const std::string& order_id, const std::string& symbol);
 
-    /// Get Order by client id, then cancel on the row's symbol (`symbol` is the
-    /// fallback). A terminal row throws `OrderError` and sends no cancel.
-    OrderAck cancel_order_by_client_id(const std::string& client_order_id, const std::string& symbol);
+    /// Get Order by client id, then cancel on the row's symbol. A terminal row
+    /// throws `OrderError` and sends no cancel.
+    OrderAck cancel_order_by_client_id(const std::string& client_order_id);
 
     OrderAck modify_order(const std::string& order_id, const std::string& symbol,
         std::optional<std::string> new_price, std::optional<std::string> new_quantity,
         std::optional<std::string> new_trigger_price = std::nullopt);
-
-    LeverageSettings get_leverage();
 
     OrderAck update_leverage(const std::string& symbol, uint32_t leverage);
 
@@ -130,17 +120,6 @@ public:
 
     /// Poll `get_order` until status is terminal (`is_terminal`).
     PrivateOrder await_terminal_status(const std::string& order_id, std::chrono::milliseconds timeout);
-
-    /// `GET /api/v1/auth/me`. Current gdx-core accepts a browser session cookie
-    /// on this route and refuses API-key signatures. Prefer [`account()`] and
-    /// [`get_account()`].
-    MeProfile get_me();
-
-    /// Fetch on-chain balance snapshot for `owner` (Solana base58 wallet pubkey).
-    Balance get_balance(const std::string& owner);
-
-    /// Convenience: resolves wallet_address via `get_me()` (cached), then calls `get_balance`.
-    Balance get_my_balance();
 
     /// Public `GET /api/v1/market-data/funding-rates` (no connect required).
     nlohmann::json get_funding_rates();

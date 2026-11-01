@@ -50,7 +50,7 @@ enum class Environment {
     Testnet,
     /// Public Devnet (`wss://api.devnet.godark-dex.com`) with its own HPKE pin.
     Devnet,
-    /// Local edge (`ws://127.0.0.1:4000`). No baked-in HPKE pin — set via
+    /// Local edge (`ws://127.0.0.1:13300`). No baked-in HPKE pin — set via
     /// `hpke_static_public_key_hex` or `GODARK_HPKE_STATIC_PUBLIC_KEY`.
     Localnet,
 };
@@ -63,7 +63,7 @@ enum class Environment {
         case Environment::Devnet:
             return kDefaultDevnetEdgeBaseUrl;
         case Environment::Localnet:
-            return "ws://127.0.0.1:4000";
+            return "ws://127.0.0.1:13300";
     }
     return kDefaultTestnetEdgeBaseUrl;
 }
@@ -117,9 +117,6 @@ struct TransportConfig {
     int stale_timeout_sec = 120;
     /// Consecutive heartbeat intervals without inbound traffic before disconnect.
     int missed_heartbeat_limit = 2;
-    /// When true (default), emit public-docs `{id, op, args}` frames and
-    /// normalize docs replies into the legacy SDK callback/ack shapes.
-    bool use_docs_wire = true;
 };
 
 struct ClientConfig {
@@ -127,8 +124,6 @@ struct ClientConfig {
     /// PKCS#8 PEM Ed25519 private key, or a path to that PEM. Also reads
     /// GODARK_PRIVATE_KEY / GDX_PRIVATE_KEY and the `_PATH` variants.
     std::string private_key;
-    /// Standalone API key (sent as-is). Use either api_key OR api_key_id+private_key.
-    std::string api_key;
     /// Named deployment. Defaults to [`Environment::Testnet`], which supplies
     /// the public testnet edge URL and HPKE pin when those are not set
     /// explicitly or via environment variables. Use [`Environment::Devnet`]
@@ -144,9 +139,6 @@ struct ClientConfig {
     /// Optional Solana account pubkey (base58). Normally resolved from the auth
     /// response; explicit configuration is useful for local edge fixtures.
     std::string account;
-    /// Deprecated UUID-era alias. Used only when `account` and account env vars
-    /// are unset.
-    std::string user_uuid;
     /// 64-hex-character pinned HPKE sequencer static public key. Empty
     /// resolves as: this field > `GODARK_HPKE_STATIC_PUBLIC_KEY` (aliases
     /// `GDX_HPKE_STATIC_PUBLIC_KEY`, `GDX_HPKE_STATIC_PUBKEY`) >
@@ -197,8 +189,6 @@ public:
     bool is_connected() const;
     /// Authenticated Solana account pubkey (base58).
     std::optional<std::string> account() const;
-    /// Deprecated compatibility alias for [`account()`].
-    std::optional<std::string> user_uuid() const;
 
     /// Prices and sizes are decimal strings (e.g. `"0.01"`, `"68000.5"`).
     OrderAck place_order(
@@ -261,9 +251,9 @@ public:
     PrivateOrder get_order_by_client_id(const std::string& client_order_id);
 
     /// Get Order by client id, then cancel the returned venue order id on the
-    /// row's symbol (`symbol` is the fallback when the row has none). A FILLED,
-    /// CANCELLED, REJECTED, or TRIGGERED row throws `OrderError` and sends no cancel.
-    OrderAck cancel_order_by_client_id(const std::string& client_order_id, const std::string& symbol);
+    /// row's symbol. A FILLED, CANCELLED, REJECTED, or TRIGGERED row throws
+    /// `OrderError` and sends no cancel.
+    OrderAck cancel_order_by_client_id(const std::string& client_order_id);
     OrderAck modify_order(const std::string& order_id,
                           const std::string& symbol,
                           std::optional<std::string> new_price = std::nullopt,
@@ -338,12 +328,8 @@ public:
     std::optional<SystemHealthUpdate> try_recv_system_health();
     /// Non-blocking pull from the bounded shielded-balance update queue.
     std::optional<BalanceUpdate> try_recv_balance();
-    /// Non-blocking pull from the bounded margin-alert queue.
-    std::optional<MarginAlert> try_recv_margin_alert();
     /// Non-blocking pull from the bounded funding-rate update queue.
     std::optional<FundingRateUpdate> try_recv_funding_rate();
-    /// Non-blocking pull from the bounded settlement-update queue.
-    std::optional<SettlementUpdate> try_recv_settlement();
     /// Non-blocking pull from the bounded per-user leverage-settings queue.
     std::optional<LeverageSettings> try_recv_leverage_settings();
 
@@ -357,16 +343,10 @@ public:
     std::function<void(const SystemHealthUpdate&)> on_system_health;
     /// Updated shielded balance for the authenticated user.
     std::function<void(const BalanceUpdate&)> on_balance_update;
-    /// Margin tier transitions. The current edge does not emit `margin_alert`.
-    /// Account summary arrives as `account_summary_update`; use `on_account_summary`.
-    std::function<void(const MarginAlert&)> on_margin_alert;
     /// Encrypted account summary push (`account_summary_update`).
     std::function<void(const AccountSummaryUpdate&)> on_account_summary;
     /// Per-symbol funding-rate ticks.
     std::function<void(const FundingRateUpdate&)> on_funding_rate_update;
-    /// Settlement batch lifecycle updates. The current edge does not emit
-    /// `settlement_update`.
-    std::function<void(const SettlementUpdate&)> on_settlement_update;
     /// Authoritative per-user leverage settings (initial subscribe / update_leverage).
     std::function<void(const LeverageSettings&)> on_leverage_settings;
     /// Invoked after a successful automatic reconnect and optional channel resubscribe.

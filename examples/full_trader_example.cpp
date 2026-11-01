@@ -120,7 +120,7 @@ int main() {
     godark::GodarkClient client(cfg);
 
     int order_count = 0;
-    int position_count = 0;
+    int snapshot_row_count = 0;
     int snapshot_count = 0;
     int health_count = 0;
     int balance_count = 0;
@@ -158,13 +158,6 @@ int main() {
             std::cout << "  post_only=true";
         }
         std::cout << "\n";
-    };
-
-    client.on_position_update = [&](const godark::PositionUpdate& u) {
-        ++position_count;
-        std::cout << "POS    side=" << godark::to_string(u.side)
-                  << "  size=" << u.size
-                  << "  entry=" << u.entry_price << "\n";
     };
 
     client.on_positions_snapshot = [&](const godark::PositionsSnapshot& s) {
@@ -450,7 +443,7 @@ int main() {
 
     std::cout << sep << "\n  Session complete\n"
               << "  Order updates received (via callback): " << order_count << "\n"
-              << "  Position updates received:             " << position_count << "\n"
+              << "  Position snapshots received:           " << snapshot_count << "\n"
               << "  Positions snapshots received:          " << snapshot_count << "\n"
               << "  System health pulses received:         " << health_count << "\n"
               << "  Balance updates received:              " << balance_count << "\n"

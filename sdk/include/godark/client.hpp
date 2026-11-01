@@ -140,9 +140,9 @@ struct ClientConfig {
     /// response; explicit configuration is useful for local edge fixtures.
     std::string account;
     /// 64-hex-character pinned HPKE sequencer static public key. Empty
-    /// resolves as: this field > `GODARK_HPKE_STATIC_PUBLIC_KEY` (aliases
-    /// `GDX_HPKE_STATIC_PUBLIC_KEY`, `GDX_HPKE_STATIC_PUBKEY`) >
-    /// baked-in pin from [`environment`] (Testnet/Devnet only).
+    /// resolves as: this field > `GDX_HPKE_STATIC_PUBLIC_KEY` >
+    /// `GODARK_HPKE_STATIC_PUBLIC_KEY` > baked-in pin from [`environment`]
+    /// (Testnet/Devnet only).
     std::string hpke_static_public_key_hex;
     /// When true (default), automatic reconnect with backoff after transport disconnect.
     bool auto_reconnect = true;

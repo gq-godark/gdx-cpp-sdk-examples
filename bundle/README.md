@@ -52,7 +52,7 @@ Optional:
 - `GODARK_ACCOUNT` — Solana account pubkey. Required for REST (the edge does
   not return one). Local stack: `4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM`.
   WebSocket login may still return `account` on the auth ack.
-- `GDX_HPKE_STATIC_PUBLIC_KEY` — override the sequencer HPKE pin (**not required for testnet**). Aliases: `GDX_HPKE_STATIC_PUBKEY`, `GODARK_HPKE_STATIC_PUBLIC_KEY`.
+- `GDX_HPKE_STATIC_PUBLIC_KEY` — override the sequencer HPKE pin (**not required for testnet**). Also read: `GODARK_HPKE_STATIC_PUBLIC_KEY`.
 
 ```bash
 cp .env.example .env

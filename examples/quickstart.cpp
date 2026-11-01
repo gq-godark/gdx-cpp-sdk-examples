@@ -44,8 +44,7 @@ int main() {
         config.account = std::move(account);
     }
     if (std::string pin = godark_examples::env_first(
-            {"GODARK_HPKE_STATIC_PUBLIC_KEY", "GDX_HPKE_STATIC_PUBLIC_KEY",
-             "GDX_HPKE_STATIC_PUBKEY"});
+            {"GODARK_HPKE_STATIC_PUBLIC_KEY", "GDX_HPKE_STATIC_PUBLIC_KEY"});
         !pin.empty()) {
         config.hpke_static_public_key_hex = std::move(pin);
     }

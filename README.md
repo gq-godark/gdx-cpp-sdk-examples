@@ -74,7 +74,7 @@ Optional:
   resolves the account from the API key and does not return it. WebSocket
   login may still return `account` on the auth ack. Local stack account:
   `4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM`.
-- `GDX_HPKE_STATIC_PUBLIC_KEY` — sequencer HPKE static public key (64 hex). Required for **localnet/devnet** encrypted trading Aliases: `GDX_HPKE_STATIC_PUBKEY`, `GODARK_HPKE_STATIC_PUBLIC_KEY`, `VITE_GDX_HPKE_STATIC_PUBKEY`.
+- `GDX_HPKE_STATIC_PUBLIC_KEY` — sequencer HPKE static public key (64 hex). Required for **localnet/devnet** encrypted trading. Also read: `GODARK_HPKE_STATIC_PUBLIC_KEY`.
 - `GODARK_LIVE_PRICE` / `GDX_LIVE_PRICE` — explicit mark override for an
   isolated live run. When set, trading samples use it before open-interest or
   position-derived marks; use a current venue mark because oracle guards still

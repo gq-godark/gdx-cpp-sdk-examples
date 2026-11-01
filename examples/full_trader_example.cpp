@@ -52,8 +52,7 @@ int main() {
         cfg.base_url = std::move(edge);
     }
     if (std::string pin = godark_examples::env_first(
-            {"GODARK_HPKE_STATIC_PUBLIC_KEY", "GDX_HPKE_STATIC_PUBLIC_KEY",
-             "GDX_HPKE_STATIC_PUBKEY"});
+            {"GODARK_HPKE_STATIC_PUBLIC_KEY", "GDX_HPKE_STATIC_PUBLIC_KEY"});
         !pin.empty()) {
         cfg.hpke_static_public_key_hex = std::move(pin);
     }

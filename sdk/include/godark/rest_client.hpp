@@ -20,8 +20,9 @@ namespace godark {
 class RestTransport;
 
 /// Infer [`Environment`] from a REST base URL host (for HPKE pin baking).
-/// localhost/127.0.0.1 → Localnet; "devnet" → Devnet;
-/// godark-dex.com (and unknown hosts) → Testnet.
+/// localhost/127.0.0.1 → Localnet; a godark-dex.com host with a `devnet`
+/// label → Devnet; other godark-dex.com hosts → Testnet; unknown hosts →
+/// Localnet (no baked pin).
 [[nodiscard]] GODARK_API Environment infer_environment_from_rest_url(std::string_view rest_base);
 
 /// REST-only trading client (AES-GCM encrypted orders via `/api/v1/*`).
@@ -43,10 +44,10 @@ public:
         /// `GDX_HPKE_STATIC_PUBLIC_KEY` (and aliases) > baked pin inferred from
         /// [`rest_base_url`] (Testnet/Devnet); Localnet has no baked pin.
         std::optional<std::string> hpke_static_public_key_hex;
-        /// Overrides applied after edge fetch (or sole map when [`explicit_symbol_map`]).
-        std::unordered_map<std::string, uint64_t> symbol_overrides;
-        /// When true, use [`symbol_overrides`] only and skip edge instruments fetch.
-        bool explicit_symbol_map = false;
+        /// Instrument catalog: symbol id and decimal scales per symbol. When
+        /// unset, `connect()` loads it from edge ``GET /api/v1/instruments``.
+        /// When set, it is used as-is and no fetch happens.
+        std::optional<std::map<std::string, InstrumentInfo>> instruments;
         /// Deadline for a normal REST call, in seconds. `0` uses 60.
         int request_timeout_sec = 60;
         /// Deadline for the one recovery Get Order, in seconds. `0` uses

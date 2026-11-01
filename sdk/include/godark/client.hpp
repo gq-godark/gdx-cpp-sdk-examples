@@ -14,15 +14,11 @@
 
 #include <godark/enums.hpp>
 #include <godark/errors.hpp>
+#include <godark/instruments.hpp>
 #include <godark/types.hpp>
 #include <godark/visibility.hpp>
 
 namespace godark {
-
-/// Load offline fallback symbol map (embedded shared/symbols.json at build time).
-/// Production clients fetch live instruments from edge on connect unless
-/// [`ClientConfig::explicit_symbol_map`] is set.
-GODARK_API std::map<std::string, uint64_t> load_default_symbol_map();
 
 /// Default edge base URL (host only) for public testnet.
 inline constexpr const char* kDefaultTestnetEdgeBaseUrl = "wss://api.godark-dex.com";
@@ -150,11 +146,10 @@ struct ClientConfig {
     size_t stream_buffer_size = 256;
     /// WebSocket transport settings.
     TransportConfig transport;
-    /// Symbol name -> numeric ID mapping. Offline fallback until connect; replaced
-    /// from edge ``GET /api/v1/instruments`` unless [`explicit_symbol_map`] is true.
-    std::map<std::string, uint64_t> symbol_map = load_default_symbol_map();
-    /// When true, use [`symbol_map`] as-is and skip edge instruments fetch on connect.
-    bool explicit_symbol_map = false;
+    /// Instrument catalog: symbol id and decimal scales per symbol. When unset,
+    /// `connect()` loads it from edge ``GET /api/v1/instruments``. When set, it
+    /// is used as-is and no fetch happens.
+    std::optional<std::map<std::string, InstrumentInfo>> instruments;
 };
 
 /// Encrypted trading client for the GoDark exchange.
@@ -344,7 +339,7 @@ public:
     std::function<void(const SystemHealthUpdate&)> on_system_health;
     /// Updated shielded balance for the authenticated user.
     std::function<void(const BalanceUpdate&)> on_balance_update;
-    /// Encrypted account summary push (`account_summary_update`).
+    /// Encrypted account summary push (`account_update`).
     std::function<void(const AccountSummaryUpdate&)> on_account_summary;
     /// Per-symbol funding-rate ticks.
     std::function<void(const FundingRateUpdate&)> on_funding_rate_update;

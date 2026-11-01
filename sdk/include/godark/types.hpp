@@ -317,6 +317,8 @@ struct OpenOrderRow {
     bool post_only = false;
     std::optional<std::string> take_profit = std::nullopt;
     std::optional<std::string> stop_loss = std::nullopt;
+    std::optional<TpslStatus> tpsl_status = std::nullopt;
+    std::optional<CloseReason> close_reason = std::nullopt;
     std::optional<int32_t> peg_offset_bps = std::nullopt;
     std::optional<std::string> trigger_price = std::nullopt;
 };

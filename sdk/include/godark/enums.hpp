@@ -349,6 +349,7 @@ inline std::optional<CancelReason> known_cancel_reason(int v) {
         case 9: return CancelReason::REDUCE_ONLY;
         case 10: return CancelReason::STP_EXPIRE_TAKER;
         case 11: return CancelReason::STP_CANCEL_RESTING;
+        case 12: return CancelReason::MIN_FILL_REMAINDER;
         default: return std::nullopt;
     }
 }
@@ -392,6 +393,7 @@ enum class CloseReason : int {
     STOP_LOSS = 3,
     ADL = 4,
     LIQUIDATION = 5,
+    WIND_DOWN = 6,
 };
 
 inline CloseReason close_reason_from_proto(int v) {
@@ -401,6 +403,7 @@ inline CloseReason close_reason_from_proto(int v) {
         case 3: return CloseReason::STOP_LOSS;
         case 4: return CloseReason::ADL;
         case 5: return CloseReason::LIQUIDATION;
+        case 6: return CloseReason::WIND_DOWN;
         default: throw std::invalid_argument("Unknown CloseReason proto value: " + std::to_string(v));
     }
 }
@@ -412,6 +415,7 @@ inline std::optional<CloseReason> known_close_reason(int v) {
         case 3: return CloseReason::STOP_LOSS;
         case 4: return CloseReason::ADL;
         case 5: return CloseReason::LIQUIDATION;
+        case 6: return CloseReason::WIND_DOWN;
         default: return std::nullopt;
     }
 }

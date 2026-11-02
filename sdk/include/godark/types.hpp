@@ -381,5 +381,4 @@ struct FundingRateUpdate {
     std::string last_funding_rate;
 };
 
-/// Status of a settlement batch tx.
 } // namespace godark

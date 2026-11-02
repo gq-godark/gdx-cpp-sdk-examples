@@ -95,17 +95,9 @@ GODARK_API std::string resolve_hpke_static_public_key_hex(
 struct TransportConfig {
     /// When true, skip TLS certificate verification (development only).
     bool tls_skip_verify = false;
-    /// Extra HTTP headers attached to the WebSocket upgrade handshake.
-    std::map<std::string, std::string> extra_headers;
-    /// TCP + TLS connect timeout in seconds.
-    int connect_timeout_sec = 30;
     /// How long to wait for a command (place/cancel/modify) response in seconds.
     int command_timeout_sec = 30;
-    /// How long to wait for each HPKE setup reply from the edge,
-    /// in seconds. Matches Python (`client.py:475`), JS (`client.ts:489`),
-    /// and Rust (`client.rs:27`) at 10 s. Older releases hardcoded 5 s,
-    /// which flaked on contended localnet clusters where the sequencer was
-    /// queued behind background traffic (vault MM, etc.).
+    /// How long to wait for each HPKE setup reply from the edge, in seconds.
     int session_setup_timeout_sec = 10;
     /// Client ping interval in seconds.
     int heartbeat_interval_sec = 30;
@@ -166,7 +158,7 @@ public:
     // Non-copyable and non-movable. The PIMPL (`Impl`) holds a back-pointer
     // to its owning `GodarkClient` for dispatching the public `on_*`
     // callback fields below from transport-owned threads (reconnect loop,
-    // encrypted-push handler, cleartext order/position handlers). Defaulting
+    // encrypted-push handler). Defaulting
     // the move operations would leave that back-pointer aimed at the
     // moved-from instance, silently breaking callback delivery and creating
     // use-after-move hazards while worker threads are live. If a movable

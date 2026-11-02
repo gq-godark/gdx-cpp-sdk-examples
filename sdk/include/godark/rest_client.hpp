@@ -20,13 +20,12 @@ namespace godark {
 class RestTransport;
 
 /// Infer [`Environment`] from a REST base URL host (for HPKE pin baking).
-/// localhost/127.0.0.1 → Localnet; a godark-dex.com host with a `devnet`
-/// label → Devnet; other godark-dex.com hosts → Testnet; unknown hosts →
-/// Localnet (no baked pin).
+/// localhost/127.0.0.1 → Localnet; "devnet" → Devnet;
+/// godark-dex.com (and unknown hosts) → Testnet.
 [[nodiscard]] GODARK_API Environment infer_environment_from_rest_url(std::string_view rest_base);
 
 /// REST-only trading client (AES-GCM encrypted orders via `/api/v1/*`).
-/// Mirrors the Phase-B Python/Rust/JS SDKs: encrypt/decrypt locally; edge forwards ciphertext only.
+/// Orders are encrypted and decrypted locally; the edge forwards ciphertext only.
 class GODARK_API GodarkRestClient {
 public:
     struct Config {
@@ -109,7 +108,7 @@ public:
     /// Live positions via encrypted `POST /api/v1/positions`.
     PositionsSnapshot get_positions();
 
-    /// Live account margin via encrypted `POST /api/v1/account`.
+    /// Account summary via encrypted `POST /api/v1/account`.
     AccountSummaryUpdate get_account();
 
     /// Encrypted Get Order by venue id. Unknown ids and other accounts are both

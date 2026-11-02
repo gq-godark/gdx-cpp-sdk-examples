@@ -200,7 +200,7 @@ client.on_funding_rate_update  = [](const godark::FundingRateUpdate& f)   {};
 | Push                  | Field highlights                                                                                | Typical use                                          |
 |-----------------------|-------------------------------------------------------------------------------------------------|------------------------------------------------------|
 | `PositionsSnapshot`   | `rows[]` (`PositionRow{symbol_id, side, size, entry_price, mark_price, unrealized_pnl, ...}`), `source` (`Initial` / `Periodic` / `Event`) | Hydrate the open-positions table on connect; refresh every ~5s. |
-| `SystemHealthUpdate`  | `total_nodes`, `ready`, `degraded`, `accepting_orders`                                          | Display node-cluster status; pause submissions if `accepting_orders == false`. |
+| `SystemHealthUpdate`  | `component_id`, `state`, `serving`, `cause`, `updated_at_nanos`, `sequence`, `schema_version` | One component's health report; pause submissions while a component you depend on is not `serving`. |
 | `BalanceUpdate`       | `shielded_balance_raw` (raw lamports-style integer)                                             | Refresh the wallet/equity widget after each fill or settlement. |
 | `AccountSummaryUpdate` | `account`, `server_timestamp`, `summary` (optional `AccountSummary`), `as_of_tx` | Account totals; an empty summary means they are not known yet |
 | `FundingRateUpdate`   | `symbol_id`, `current_rate`, `predicted_rate`, `next_funding_time`                              | Update funding ticker / book metadata.               |
@@ -284,7 +284,7 @@ all open positions for the authenticated user. `rows` holds one
 
 | Type | Notable fields |
 |------|----------------|
-| `SystemHealthUpdate` | `total_nodes`, `accepting_orders`, `ready`, `degraded`, `exhausted`, `warming`, `draining`, `waiting` |
+| `SystemHealthUpdate` | `component_id`, `state`, `serving`, `cause`, `updated_at_nanos`, `sequence`, `schema_version` |
 | `BalanceUpdate` | `account`, `shielded_balance_raw`, `timestamp` |
 | `AccountSummaryUpdate` | `account`, `server_timestamp`, `summary` (optional `AccountSummary`), `as_of_tx` | Account totals; an empty summary means they are not known yet |
 | `FundingRateUpdate` | `symbol_id`, `current_rate`, `predicted_rate`, `next_funding_time`, `timestamp` |

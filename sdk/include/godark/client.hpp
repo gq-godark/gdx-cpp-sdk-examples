@@ -207,8 +207,8 @@ public:
     /// `[A-Za-z0-9_-]` (blank throws `std::invalid_argument`). It is sent inside
     /// the encrypted place body. The sequencer owns the mapping. If this call
     /// times out or the connection drops before a definitive ack, the client
-    /// queries Get Order by that id exactly once. A found order (TRIGGERED
-    /// included) is returned. Only an APPLIED Get Order ack with code 2003 is
+    /// queries Get Order by that id exactly once. A found order is
+    /// returned. Only an APPLIED Get Order ack with code 2003 is
     /// confirmed absence: it throws `PlaceAbsent` (`ORDER_NOT_FOUND`, a kind of
     /// `OrderError`) so the caller may retry the same id. A busy, rate-limited,
     /// or failed query throws `UnknownOutcome` and does not place again. With
@@ -238,14 +238,13 @@ public:
     PrivateOrder get_order_by_client_id(const std::string& client_order_id);
 
     /// Get Order by client id, then cancel the returned venue order id on the
-    /// row's symbol. A FILLED, CANCELLED, REJECTED, or TRIGGERED row throws
+    /// row's symbol. A FILLED, CANCELLED, or REJECTED row throws
     /// `OrderError` and sends no cancel.
     OrderAck cancel_order_by_client_id(const std::string& client_order_id);
     OrderAck modify_order(const std::string& order_id,
                           const std::string& symbol,
                           std::optional<std::string> new_price = std::nullopt,
-                          std::optional<std::string> new_quantity = std::nullopt,
-                          std::optional<std::string> new_trigger_price = std::nullopt);
+                          std::optional<std::string> new_quantity = std::nullopt);
 
     /// Bulk cancel-replace (market-maker mass quote) on one symbol (up to 20
     /// legs), fused into one MPC round. Per-symbol leverage is account state;
@@ -311,10 +310,6 @@ public:
     std::optional<PositionsSnapshot> try_recv_positions_snapshot();
     /// Non-blocking pull from the bounded `OpenOrdersSnapshot` queue.
     std::optional<OpenOrdersSnapshot> try_recv_open_orders_snapshot();
-    /// Non-blocking pull from the bounded sequencer health-pulse queue.
-    std::optional<SystemHealthUpdate> try_recv_system_health();
-    /// Non-blocking pull from the bounded shielded-balance update queue.
-    std::optional<BalanceUpdate> try_recv_balance();
     /// Non-blocking pull from the bounded funding-rate update queue.
     std::optional<FundingRateUpdate> try_recv_funding_rate();
     /// Non-blocking pull from the bounded per-user leverage-settings queue.
@@ -327,10 +322,6 @@ public:
     std::function<void(const PositionsSnapshot&)> on_positions_snapshot;
     /// Resting open-orders snapshot (subscribe / UpdateLeverage refresh).
     std::function<void(const OpenOrdersSnapshot&)> on_open_orders_snapshot;
-    /// Sequencer / MPC node health pulse routed via the trading WS.
-    std::function<void(const SystemHealthUpdate&)> on_system_health;
-    /// Updated shielded balance for the authenticated user.
-    std::function<void(const BalanceUpdate&)> on_balance_update;
     /// Encrypted account summary push (`account_update`).
     std::function<void(const AccountSummaryUpdate&)> on_account_summary;
     /// Per-symbol funding-rate ticks.

@@ -84,7 +84,7 @@ override is authoritative; oracle guards still apply.
 
 Key-pair WebSocket login signs `{timestamp}GET/ws/v1` with Ed25519 and sends `api_key`, timestamp, and signature. Protected REST signs each request with the same Ed25519 key (`API-Key`, `API-Timestamp`, and `API-Signature`) and does not call `POST /api/v1/auth/token`. Set `GODARK_ACCOUNT` for REST (local stack `4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM`). Subscribe to `orders`, `positions`, `volume`, `open_interest`, `funding_rate` (unknown channel throws immediately; no trades or L2 on `/ws/v1`), string prices and sizes, then read a position and cancel.
 
-`slippage_bps` is only for `MARKET` and `STOP_MARKET`. `PEG` is not post-only. WebSocket place also accepts `aon`, `min_fill_size` (string), and `expiry_time`. A client-order id is sealed inside the encrypted place. The sequencer owns the live mapping. There is no `POST /orders/_register_coid`. Query by that id before retrying an unknown place, then cancel the venue order id.
+`slippage_bps` is only for `MARKET`. `PEG` is not post-only. WebSocket place also accepts `aon`, `min_fill_size` (string), and `expiry_time`. A client-order id is sealed inside the encrypted place. The sequencer owns the live mapping. There is no `POST /orders/_register_coid`. Query by that id before retrying an unknown place, then cancel the venue order id.
 
 ## CMake integration (your own bot)
 

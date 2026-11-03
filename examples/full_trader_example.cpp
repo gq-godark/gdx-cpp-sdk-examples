@@ -121,8 +121,6 @@ int main() {
     int order_count = 0;
     int snapshot_row_count = 0;
     int snapshot_count = 0;
-    int health_count = 0;
-    int balance_count = 0;
     int account_count = 0;
     int funding_count = 0;
     int leverage_count = 0;
@@ -164,19 +162,6 @@ int main() {
         std::cout << "SNAP   source=" << static_cast<int>(s.source)
                   << "  rows=" << s.rows.size()
                   << "  ts=" << s.server_timestamp << "\n";
-    };
-
-    client.on_system_health = [&](const godark::SystemHealthUpdate& h) {
-        ++health_count;
-        std::cout << "HEALTH component=" << h.component_id
-                  << "  state=" << h.state
-                  << "  serving=" << (h.serving ? "yes" : "no")
-                  << "  cause=" << h.cause << "\n";
-    };
-
-    client.on_balance_update = [&](const godark::BalanceUpdate& b) {
-        ++balance_count;
-        std::cout << "BAL    shielded_raw=" << b.shielded_balance_raw << "\n";
     };
 
     client.on_account_summary = [&](const godark::AccountSummaryUpdate& a) {
@@ -444,8 +429,6 @@ int main() {
               << "  Order updates received (via callback): " << order_count << "\n"
               << "  Position snapshots received:           " << snapshot_count << "\n"
               << "  Positions snapshots received:          " << snapshot_count << "\n"
-              << "  System health pulses received:         " << health_count << "\n"
-              << "  Balance updates received:              " << balance_count << "\n"
               << "  Account summaries received:            " << account_count << "\n"
               << "  Funding rate updates received:         " << funding_count << "\n"
               << "  Leverage settings pushes received:     " << leverage_count << "\n"

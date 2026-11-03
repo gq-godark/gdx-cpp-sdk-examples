@@ -97,8 +97,7 @@ public:
     OrderAck cancel_order_by_client_id(const std::string& client_order_id);
 
     OrderAck modify_order(const std::string& order_id, const std::string& symbol,
-        std::optional<std::string> new_price, std::optional<std::string> new_quantity,
-        std::optional<std::string> new_trigger_price = std::nullopt);
+        std::optional<std::string> new_price, std::optional<std::string> new_quantity);
 
     OrderAck update_leverage(const std::string& symbol, uint32_t leverage);
 

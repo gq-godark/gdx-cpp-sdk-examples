@@ -44,7 +44,7 @@ Copy `.env.example` to `.env` and set:
 - `GODARK_API_KEY_ID`
 - `GODARK_PRIVATE_KEY` — Ed25519 PKCS#8 PEM, or a path to it (`GODARK_PRIVATE_KEY_PATH` also works)
 
-Public testnet needs only the two credential keys above for hosted testnet; localnet/devnet also require `GDX_HPKE_STATIC_PUBLIC_KEY`.
+Public testnet uses the baked HPKE pin. Localnet requires `GDX_HPKE_STATIC_PUBLIC_KEY`.
 
 Optional:
 

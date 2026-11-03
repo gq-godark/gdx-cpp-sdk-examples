@@ -74,7 +74,7 @@ Optional:
   resolves the account from the API key and does not return it. WebSocket
   login may still return `account` on the auth ack. Local stack account:
   `4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM`.
-- `GDX_HPKE_STATIC_PUBLIC_KEY` — sequencer HPKE static public key (64 hex). Required for **localnet/devnet** encrypted trading. Also read: `GODARK_HPKE_STATIC_PUBLIC_KEY`.
+- `GDX_HPKE_STATIC_PUBLIC_KEY` — sequencer HPKE static public key (64 hex). Required for **localnet**. Devnet and testnet use the baked pin unless this is set. Also read: `GODARK_HPKE_STATIC_PUBLIC_KEY`.
 - `GODARK_LIVE_PRICE` / `GDX_LIVE_PRICE` — explicit mark override for an
   isolated live run. When set, trading samples use it before open-interest or
   position-derived marks; use a current venue mark because oracle guards still
@@ -190,7 +190,7 @@ Environment **names** (values stay in `.env`, never in source):
 
 Key-pair WebSocket login signs `{timestamp}GET/ws/v1` with the same Ed25519 key and sends `api_key`, timestamp, and signature. It does not mint a REST access token.
 
-**Subscribe.** Trading `subscribe` / `unsubscribe` accept `orders`, `positions`, `volume`, `open_interest`, and `funding_rate`. An unknown channel throws immediately (`ConnectionError`) instead of waiting out the command timeout. `/ws/v1` does not serve trades or L2; order book and trades need the gomarket socket (`GODARK_MARKET_DATA_USE_GOMARKET=1` or `GODARK_MARKET_DATA_WS_URL`).
+**Subscribe.** Trading `subscribe` / `unsubscribe` accept `orders`, `positions`, `volume`, `open_interest`, and `funding_rate`. An unknown channel throws immediately (`ConnectionError`) instead of waiting out the command timeout. `/ws/v1` does not serve trades or an L2 book. Public volume, open interest, and funding rate use `MarketDataClient` on `/ws/v1`.
 
 **Place.** Prices and sizes are `std::string` only (`"0.001"`, `"86705.5"`). There are no `double` overloads. The samples send a post-only limit at least 500 away from a live mark, size at most `0.001`, on the BTC tick from `/api/v1/instruments` (0.5 on localnet). `slippage_bps` applies only to `MARKET`. `PEG` is not post-only. The full WebSocket place also takes `aon`, `min_fill_size` (decimal string), and `expiry_time`.
 

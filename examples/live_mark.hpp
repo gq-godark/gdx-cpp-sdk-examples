@@ -83,8 +83,7 @@ inline void apply_keypair(godark::GodarkRestClient::Config& cfg) {
     if (std::string account = env_first({"GODARK_ACCOUNT", "GDX_ACCOUNT"}); !account.empty()) {
         cfg.account = std::move(account);
     }
-    if (std::string pin = env_first({"GODARK_HPKE_STATIC_PUBLIC_KEY", "GDX_HPKE_STATIC_PUBLIC_KEY",
-                                     "GDX_HPKE_STATIC_PUBKEY"});
+    if (std::string pin = env_first({"GODARK_HPKE_STATIC_PUBLIC_KEY", "GDX_HPKE_STATIC_PUBLIC_KEY"});
         !pin.empty()) {
         cfg.hpke_static_public_key_hex = std::move(pin);
     }

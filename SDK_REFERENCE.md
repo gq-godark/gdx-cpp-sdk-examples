@@ -17,7 +17,7 @@ ABI ownership notes).
 > `mass_quote`, `batch_cancel`, `batch_modify`, account snapshots, and public
 > reads. Sample programs place post-only `LIMIT` orders priced from a live mark
 > (at least 500 away, size at most `0.001`, on the BTC tick from `/api/v1/instruments`, 0.5 on localnet). The SDK also accepts
-> `MARKET`, `PEG`, `STOP_MARKET`, and `STOP_LIMIT`.
+> `MARKET` and `PEG`.
 
 ## Quick Start
 
@@ -58,7 +58,7 @@ The MM examples expect:
   `GODARK_PRIVATE_KEY_PATH` also works. There is no passphrase or API secret.
 - `GODARK_ACCOUNT` / `GDX_ACCOUNT` — Solana account pubkey. Required for REST. Local stack: `4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM`
   override for local fixtures; normal auth returns it automatically
-- `GDX_HPKE_STATIC_PUBLIC_KEY` (required for encrypted WebSocket trading) — 64 hex chars; aliases `GDX_HPKE_STATIC_PUBKEY`, `GODARK_HPKE_STATIC_PUBLIC_KEY`
+- `GDX_HPKE_STATIC_PUBLIC_KEY` (required for encrypted WebSocket trading) — 64 hex chars; also read: `GODARK_HPKE_STATIC_PUBLIC_KEY`.
 - `GODARK_EDGE_URL` (optional, defaults to `wss://api.godark-dex.com`)
 
 Use `.env.example` as the template for your local `.env`.
@@ -157,7 +157,7 @@ consumer site.
 | `place_order` | `OrderAck place_order(symbol, side, order_type, quantity: string, price?: string, tif?)` | Place encrypted order (decimal strings) |
 | `update_leverage` | `OrderAck update_leverage(symbol, leverage)` | Set per-symbol account leverage |
 | `cancel_order` | `OrderAck cancel_order(order_id, symbol)` | Cancel order |
-| `modify_order` | `OrderAck modify_order(order_id, symbol, new_price?: string, new_quantity?: string, new_trigger_price?: string)` | Modify price, quantity, and/or stop trigger |
+| `modify_order` | `OrderAck modify_order(order_id, symbol, new_price?: string, new_quantity?: string)` | Modify price and/or quantity |
 | `mass_quote` | `MassQuoteAck mass_quote(symbol, legs, post_only?)` | Bulk cancel-replace ladder (up to 20 legs; leg `price`/`quantity` are strings) |
 | `batch_cancel` | `BatchCancelAck batch_cancel(symbol, order_ids)` | Cancel multiple resting orders in one request |
 | `batch_modify` | `BatchModifyAck batch_modify(symbol, legs)` | Amend multiple resting orders in one request |
@@ -169,13 +169,13 @@ consumer site.
 | `subscribe` | `void subscribe(channels)` | `orders`, `positions`, `volume`, `open_interest`, `funding_rate`. Unknown channel throws immediately. No trades or L2 on `/ws/v1`. |
 | `unsubscribe` | `void unsubscribe(channels)` | Unsubscribe |
 | `try_recv_order` | `std::optional<OrderUpdate> try_recv_order()` | Non-blocking pull from order queue |
-| `try_recv_position` | `std::optional<PositionUpdate> try_recv_position()` | Non-blocking pull from position queue |
+| `try_recv_positions_snapshot` | `std::optional<PositionsSnapshot> try_recv_positions_snapshot()` | Non-blocking pull from positions snapshot queue |
+| `try_recv_tpsl_update` | `std::optional<TpslUpdate> try_recv_tpsl_update()` | TP/SL lifecycle pushes |
 
 ### Callbacks
 
 ```cpp
 client.on_order_update    = [](const godark::OrderUpdate& u)     {};
-client.on_position_update = [](const godark::PositionUpdate& u)  {};
 client.on_reconnect       = []()                                 {};
 client.on_error           = [](const godark::Error& e)           {};
 ```
@@ -190,21 +190,16 @@ non-blocking `try_recv_*()` queue (return type `std::optional<T>`):
 
 ```cpp
 client.on_positions_snapshot   = [](const godark::PositionsSnapshot& s)   {};
-client.on_system_health        = [](const godark::SystemHealthUpdate& h)  {};
-client.on_balance_update       = [](const godark::BalanceUpdate& b)       {};
-client.on_margin_alert         = [](const godark::MarginAlert& a)         {};
+client.on_tpsl_update          = [](const godark::TpslUpdate& u)          {};
+client.on_account_summary      = [](const godark::AccountSummaryUpdate& a) {};
 client.on_funding_rate_update  = [](const godark::FundingRateUpdate& f)   {};
-client.on_settlement_update    = [](const godark::SettlementUpdate& s)    {};
 ```
 
 | Push                  | Field highlights                                                                                | Typical use                                          |
 |-----------------------|-------------------------------------------------------------------------------------------------|------------------------------------------------------|
 | `PositionsSnapshot`   | `rows[]` (`PositionRow{symbol_id, side, size, entry_price, mark_price, unrealized_pnl, ...}`), `source` (`Initial` / `Periodic` / `Event`) | Hydrate the open-positions table on connect; refresh every ~5s. |
-| `SystemHealthUpdate`  | `total_nodes`, `ready`, `degraded`, `accepting_orders`                                          | Display node-cluster status; pause submissions if `accepting_orders == false`. |
-| `BalanceUpdate`       | `shielded_balance_raw` (raw lamports-style integer)                                             | Refresh the wallet/equity widget after each fill or settlement. |
-| `MarginAlert`         | `symbol_id`, `tier`, `margin_ratio_bps`, `liquidation_price_bps`, `recovered`                   | Show / clear the margin-tier banner per `(owner, symbol_id)`. |
+| `AccountSummaryUpdate` | `account`, `server_timestamp`, `summary` (optional `AccountSummary`), `as_of_tx` | Account totals; an empty summary means they are not known yet |
 | `FundingRateUpdate`   | `symbol_id`, `current_rate`, `predicted_rate`, `next_funding_time`                              | Update funding ticker / book metadata.               |
-| `SettlementUpdate`    | `batch_id`, `status` (`Submitted` / `Confirmed` / `Failed`), `tx_signature`, `affected_user_uuids[]` | Reconcile settled batches, surface Solana tx links.  |
 | `AccountSummaryUpdate` (`on_account_summary`) | `account`, `server_timestamp`, `as_of_tx`, `summary` (`AccountSummary`: `cash_balance`, `unrealized_pnl`, `equity`, `position_margin`, `order_margin`, `initial_margin`, `maintenance_margin`, `available`, `withdrawable`, `pending_withdrawals`, `realized_pnl`) | Account totals. An empty `summary` means unknown, not zero. Callback only; there is no `try_recv_*` queue. |
 
 Each push has a single bounded queue (default 256). On overflow the oldest item
@@ -270,16 +265,6 @@ A positive value is a fee charged. A negative `trading_fee` is a maker rebate.
 
 `realized_pnl` is `std::optional<std::string>` (`std::nullopt` when absent).
 
-### PositionUpdate
-
-Per-fill delta. Use this stream to drive incremental P&L / position
-accounting between `PositionsSnapshot` refreshes.
-
-Includes position lifecycle fields such as:
-`account`, `symbol_id`, `side`, `update_type`,
-`size`, `entry_price`, `previous_size`, `fill_price`, `fill_qty`,
-`correlation_id`, `timestamp`.
-
 ### PositionRow / PositionsSnapshot
 
 `PositionsSnapshot` is the periodic/event-triggered authoritative view of
@@ -295,35 +280,30 @@ all open positions for the authenticated user. `rows` holds one
 
 | Type | Notable fields |
 |------|----------------|
-| `SystemHealthUpdate` | `total_nodes`, `accepting_orders`, `ready`, `degraded`, `exhausted`, `warming`, `draining`, `waiting` |
-| `BalanceUpdate` | `account`, `shielded_balance_raw`, `timestamp` |
-| `MarginAlert` | `owner`, `symbol_id`, `tier`, `margin_ratio_bps`, `mark_price_bps`, `liquidation_price_bps`, `state_version`, `recovered`, `ts` |
+| `AccountSummaryUpdate` | `account`, `server_timestamp`, `summary` (optional `AccountSummary`), `as_of_tx` | Account totals; an empty summary means they are not known yet |
 | `FundingRateUpdate` | `symbol_id`, `current_rate`, `predicted_rate`, `next_funding_time`, `timestamp` |
-| `SettlementUpdate` | `batch_id`, `status` (`SettlementBatchStatus`), `tx_signature`, `timestamp`, `affected_user_uuids` |
 
 ## Enums
 
 **Header:** `<godark/enums.hpp>`
 
 - `Side`: `BUY`, `SELL`
-- `OrderType`: `MARKET`, `LIMIT`, `PEG`, `STOP_MARKET`, `STOP_LIMIT`
+- `OrderType`: `MARKET`, `LIMIT`, `PEG`
 - `TimeInForce`: `GTC`, `IOC`, `FOK`, `GTD`
 - `OrderStatus`: `NEW`, `PARTIALLY_FILLED`, `FILLED`, `CANCELLED`, `REJECTED`
 - `OrderUpdateType`: `OPEN`, `FILLED`, `PARTIALLY_FILLED`, `CANCELLED`, `REJECTED`, `MODIFIED`, `CANCEL_REJECTED`, `MODIFY_REJECTED`
-- `PositionUpdateType`: `SNAPSHOT`, `OPEN`, `INCREASE`, `DECREASE`, `CLOSE`, `FUNDING_APPLIED`
 - `CancelReason`: `USER_REQUESTED`, `IOC_REMAINDER`, `FOK_NOT_FILLED`, `EXPIRED`, `SYSTEM`, `ADL`, `LIQUIDATED_CANCELED`, `MARGIN_CANCELED`, `REDUCE_ONLY`, `STP_EXPIRE_TAKER`, `STP_CANCEL_RESTING`
 - `PositionsSnapshotSource`: `Unspecified`, `Initial`, `Periodic`, `Event`
-- `SettlementBatchStatus`: `Unspecified`, `Submitted`, `Confirmed`, `Failed`
 
 All enums provide string conversion helpers via `to_string(...)`.
 
-`PlaceOrderOptions` includes `peg_offset_bps`, `trigger_price`, `take_profit_price`, `stop_loss_price`, and `slippage_bps`. `slippage_bps` is valid only on `MARKET` and `STOP_MARKET` (omit it to use the venue max walk). `PEG` pegs to the Pyth mark and is not post-only. The full WebSocket `place_order` also takes `aon`, `min_fill_size` (`std::optional<std::string>`), and `expiry_time` (ns).
+`PlaceOrderOptions` includes `peg_offset_bps`, `take_profit_price`, `stop_loss_price`, and `slippage_bps`. `slippage_bps` is valid only on `MARKET` (omit it to use the venue max walk). `PEG` pegs to the Pyth mark and is not post-only. The full WebSocket `place_order` also takes `aon`, `min_fill_size` (`std::optional<std::string>`), and `expiry_time` (ns).
 
 ### WebSocket login and client-order ids
 
-Key-pair `connect()` signs the websocket login (`api_key`, timestamp, Ed25519 of `{timestamp}GET/ws/v1`). Legacy `api_key` is still sent as an opaque login token when no key pair is set. Protected REST does not mint an access token: each request carries `API-Key`, `API-Timestamp`, and `API-Signature` over `timestamp + METHOD + path + body`. Set `GODARK_ACCOUNT` (local stack `4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM`). `token_scope()` is always empty.
+Key-pair `connect()` signs the websocket login (`api_key`, timestamp, Ed25519 of `{timestamp}GET/ws/v1`). Protected REST does not mint an access token: each request carries `API-Key`, `API-Timestamp`, and `API-Signature` over `timestamp + METHOD + path + body`. Set `GODARK_ACCOUNT` (local stack `4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM`).
 
-When `client_order_id` is set, it is sealed inside the encrypted place. The sequencer owns the live mapping. There is no `POST /orders/_register_coid`. If the place outcome is unknown, the SDK queries Get Order by that client id. A found row (TRIGGERED included) is placed. A REJECTED row throws `OrderError` with its catalog name. Confirmed absence throws `OrderError` `ORDER_NOT_FOUND`, so a retry with the same id is safe. Anything else throws `UnknownOutcome`; do not retry blindly. REST HTTP 408, 500, 502, 503, and 504 count as unknown; other statuses throw `HttpError`. With no client id, an unknown outcome throws `UnknownOutcome`. Disconnect does not cancel resting orders. The client answers the edge `{"op":"ping","id":...}` with a matching pong on the same serialized write path, so an idle session stays open.
+When `client_order_id` is set, it is sealed inside the encrypted place. The sequencer owns the live mapping. There is no `POST /orders/_register_coid`. If the place outcome is unknown, the SDK queries Get Order by that client id. A found row is placed. A REJECTED row throws `OrderError` with its catalog name. Confirmed absence throws `OrderError` `ORDER_NOT_FOUND`, so a retry with the same id is safe. Anything else throws `UnknownOutcome`; do not retry blindly. REST HTTP 408, 500, 502, 503, and 504 count as unknown; other statuses throw `HttpError`. With no client id, an unknown outcome throws `UnknownOutcome`. Disconnect does not cancel resting orders. The client answers the edge `{"op":"ping","id":...}` with a matching pong on the same serialized write path, so an idle session stays open.
 
 Note: the SDK enum includes additional order types for compatibility. Sample
 programs place post-only `LIMIT` orders only, priced from a live mark.
@@ -338,7 +318,7 @@ All SDK exceptions inherit from `godark::Error` (which itself inherits from
 | Type | When |
 |------|------|
 | `AuthenticationError` | API key rejection at session bring-up |
-| `SessionError` | HPKE setup handshake or rekey failure |
+| `SessionError` | HPKE setup handshake failed (also after `session_invalidated`) |
 | `OrderError` | Order rejected; carries `std::optional<std::string> error_code` with the symbolic reason |
 | `ConnectionError` | Transport-level disconnect or failure |
 | `EncryptionError` | Cipher / nonce failure on encrypted payloads |
@@ -469,12 +449,11 @@ REST place / modify / cancel priced from a live mark.
 
 | Category | Methods |
 |---|---|
-| Lifecycle / identity | `connect`, `disconnect`, `is_session_established`, `account` (`token_scope` is always empty) |
+| Lifecycle / identity | `connect`, `disconnect`, `is_session_established`, `account` |
 | Individual orders | `place_order`, `modify_order`, `cancel_order`, `cancel_order_by_client_id` |
 | Batches | `mass_quote`, `batch_cancel`, `batch_modify` |
 | Order reads | `get_order`, `get_order_by_client_id`, `await_terminal_status` |
 | Account state | `get_account`, `get_open_orders`, `get_positions`, `update_leverage`; current edge leverage reads are unsupported (`GET /api/v1/leverage` is 405) |
-| Profile / balance | `get_me`, `get_balance`, `get_my_balance` (browser-session routes; API keys are refused on current edge) |
 | Public market data | `get_funding_rates`, `get_open_interest`, `get_volume` |
 
 REST `mass_quote`, `batch_cancel`, and `batch_modify` send the same encrypted batches as the WebSocket client. REST place seals `client_order_id` inside the encrypted body. There is no `_register_coid`.

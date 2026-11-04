@@ -55,7 +55,6 @@ struct PrivateOrder {
     std::optional<TpslStatus> tpsl_status = std::nullopt;
     std::optional<CloseReason> close_reason = std::nullopt;
     std::optional<int32_t> peg_offset_bps = std::nullopt;
-    std::optional<std::string> trigger_price = std::nullopt;
     std::optional<std::string> avg_fill_price = std::nullopt;
     std::optional<CancelReason> cancel_reason = std::nullopt;
     std::optional<uint32_t> reject_reason_code = std::nullopt;
@@ -63,8 +62,6 @@ struct PrivateOrder {
     std::optional<std::string> trading_fee = std::nullopt;
     std::optional<uint64_t> terminal_timestamp = std::nullopt;
     std::optional<std::string> client_order_id = std::nullopt;
-    /// Set on a TRIGGERED stop parent: venue id of the spawned child.
-    std::optional<uint64_t> triggered_order_id = std::nullopt;
 };
 
 /// Optional place-order flags mirrored from gdx-web / sequencer `PlaceOrderInput`.
@@ -74,10 +71,9 @@ struct PlaceOrderOptions {
     bool post_only = false;
     StpMode stp_mode = StpMode::Unspecified;
     std::optional<int32_t> peg_offset_bps = std::nullopt;
-    std::optional<std::string> trigger_price = std::nullopt;
     std::optional<std::string> take_profit_price = std::nullopt;
     std::optional<std::string> stop_loss_price = std::nullopt;
-    /// Max walk vs mark for market / stop-market (basis points). unset → venue max.
+    /// Max walk vs mark for market orders (basis points). unset → venue max.
     std::optional<uint32_t> slippage_bps = std::nullopt;
     /// Quote-currency notional. Exactly one of quantity or quote_notional is required.
     std::optional<std::string> quote_notional = std::nullopt;
@@ -188,8 +184,6 @@ struct OrderUpdate {
     std::string order_id;
     /// Solana account pubkey (base58).
     std::string account;
-    /// Deprecated UUID-era alias; mirrors `account`.
-    std::string user_uuid;
     int64_t symbol_id;
     Side side;
     OrderStatus status;
@@ -204,9 +198,8 @@ struct OrderUpdate {
     /// Order-attached brackets echoed on the live order push.
     std::optional<std::string> take_profit = std::nullopt;
     std::optional<std::string> stop_loss = std::nullopt;
-    std::optional<std::string> trigger_price = std::nullopt;
     std::optional<int32_t> peg_offset_bps = std::nullopt;
-    int64_t correlation_id = 0;
+    std::vector<uint8_t> correlation_id;  // proto body bytes: little-endian u128
     int64_t timestamp = 0;
     bool reduce_only = false;
     bool post_only = false;
@@ -219,24 +212,23 @@ struct OrderUpdate {
     std::optional<std::string> trading_fee = std::nullopt;
     /// Realized PnL on the fill. Exact decimal string from the wire.
     std::optional<std::string> realized_pnl = std::nullopt;
-    /// Set when a stop parent becomes TRIGGERED: venue id of the child.
-    std::optional<uint64_t> triggered_order_id = std::nullopt;
 };
 
-struct PositionUpdate {
+/// TP/SL lifecycle push on the orders channel (`tpsl_update`).
+struct TpslUpdate {
+    std::string parent_order_id;
     std::string account;
-    /// Deprecated UUID-era alias; mirrors `account`.
-    std::string user_uuid;
-    int64_t symbol_id;
-    Side side;
-    PositionUpdateType update_type;
-    std::string size;
-    std::string entry_price;
-    std::string previous_size = "0";
-    std::string fill_price = "0";
-    std::string fill_qty = "0";
-    int64_t correlation_id = 0;
-    int64_t timestamp = 0;
+    uint64_t symbol_id = 0;
+    std::optional<Side> position_side = std::nullopt;
+    std::optional<std::string> take_profit = std::nullopt;
+    std::optional<std::string> stop_loss = std::nullopt;
+    /// PENDING, ACTIVE, TRIGGERED or CANCELLED; empty when unspecified.
+    std::string status;
+    /// TAKE_PROFIT or STOP_LOSS when `status` is TRIGGERED.
+    std::optional<std::string> fired_leg = std::nullopt;
+    /// ORDER or POSITION; empty when unspecified.
+    std::string kind;
+    uint64_t timestamp = 0;
 };
 
 struct LeverageSetting {
@@ -246,26 +238,8 @@ struct LeverageSetting {
 
 struct LeverageSettings {
     std::string account;
-    /// Deprecated UUID-era alias; mirrors `account`.
-    std::string user_uuid;
     std::vector<LeverageSetting> settings;
     uint64_t server_timestamp = 0;
-};
-
-struct MeProfile {
-    std::string id;
-    std::string dynamic_user_id;
-    std::string email;
-    std::string wallet_address;
-    std::string referral_code;
-    std::string tier;
-};
-
-struct Balance {
-    uint64_t wallet_usdt_raw = 0;
-    uint64_t pending_deposits_raw = 0;
-    uint64_t shielded_balance_raw = 0;
-    double wallet_usdt_ui = 0.0;
 };
 
 // ---------------------------------------------------------------------------
@@ -308,15 +282,13 @@ struct PositionRow {
 /// Full per-user positions batch (initial / periodic / event-triggered).
 struct PositionsSnapshot {
     std::string account;
-    /// Deprecated UUID-era alias; mirrors `account`.
-    std::string user_uuid;
     std::vector<PositionRow> rows;
     /// Sequencer wall-clock (ns) when the batch was assembled.
     uint64_t server_timestamp = 0;
     PositionsSnapshotSource source = PositionsSnapshotSource::Unspecified;
     /// Echoed from the original `SubscribePositions` request — present on
     /// `Initial` snapshots only.
-    std::optional<int64_t> correlation_id = std::nullopt;
+    std::optional<std::vector<uint8_t>> correlation_id;  // proto body bytes: little-endian u128
 };
 
 /// One resting order row inside an [`OpenOrdersSnapshot`].
@@ -338,35 +310,16 @@ struct OpenOrderRow {
     bool post_only = false;
     std::optional<std::string> take_profit = std::nullopt;
     std::optional<std::string> stop_loss = std::nullopt;
+    std::optional<TpslStatus> tpsl_status = std::nullopt;
+    std::optional<CloseReason> close_reason = std::nullopt;
     std::optional<int32_t> peg_offset_bps = std::nullopt;
-    std::optional<std::string> trigger_price = std::nullopt;
 };
 
 /// Encrypted `NodeResponse::OpenOrdersSnapshot` push (subscribe / UpdateLeverage refresh).
 struct OpenOrdersSnapshot {
     std::vector<OpenOrderRow> rows;
     uint64_t server_timestamp = 0;
-    int64_t correlation_id = 0;
-};
-
-/// Unified component health report routed via the trading WS.
-struct SystemHealthUpdate {
-    std::string component_id;
-    int state = 0;
-    bool serving = false;
-    std::string cause;
-    uint64_t updated_at_nanos = 0;
-    uint64_t sequence = 0;
-    uint32_t schema_version = 0;
-};
-
-/// Updated shielded balance for the authenticated user.
-struct BalanceUpdate {
-    std::string account;
-    /// Deprecated UUID-era alias; mirrors `account`.
-    std::string user_uuid;
-    uint64_t shielded_balance_raw = 0;
-    uint64_t timestamp = 0;
+    std::vector<uint8_t> correlation_id;  // proto body bytes: little-endian u128
 };
 
 /// Account totals from the sequencer risk engine (decimal strings, 8dp collateral).
@@ -387,26 +340,9 @@ struct AccountSummary {
 /// Account summary push / GetAccount snapshot. `summary` null means unknown.
 struct AccountSummaryUpdate {
     std::string account;
-    /// Deprecated UUID-era alias; mirrors `account`.
-    std::string user_uuid;
     uint64_t server_timestamp = 0;
     std::optional<AccountSummary> summary = std::nullopt;
     uint64_t as_of_tx = 0;
-};
-
-/// Margin tier transition / recovery for `(owner, symbol_id)`.
-struct MarginAlert {
-    std::string owner;
-    uint64_t symbol_id = 0;
-    uint32_t tier = 0;
-    uint32_t margin_ratio_bps = 0;
-    std::string mark_price;
-    std::string liquidation_price;
-    int64_t ts = 0;
-    uint64_t state_version = 0;
-    /// True when the position recovered to `Healthy` — UI clears the tier
-    /// badge for this `(owner, symbol_id)`.
-    bool recovered = false;
 };
 
 /// Funding rate tick for a symbol.
@@ -417,24 +353,6 @@ struct FundingRateUpdate {
     uint64_t timestamp = 0;
     /// Last applied hourly rate, decimal fraction.
     std::string last_funding_rate;
-};
-
-/// Status of a settlement batch tx.
-/// Mirrors `gdx.sequencer.v1.SettlementBatchStatus`.
-enum class SettlementBatchStatus : int {
-    Unspecified = 0,
-    Submitted = 1,
-    Confirmed = 2,
-    Failed = 3,
-};
-
-/// Settlement batch lifecycle update from the sequencer.
-struct SettlementUpdate {
-    uint64_t batch_id = 0;
-    SettlementBatchStatus status = SettlementBatchStatus::Unspecified;
-    std::string tx_signature;
-    uint64_t timestamp = 0;
-    std::vector<std::string> affected_user_uuids;
 };
 
 } // namespace godark

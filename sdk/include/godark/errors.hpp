@@ -52,10 +52,16 @@ public:
 class HttpError : public ConnectionError {
 public:
     HttpError(int status, const std::string& message,
-              std::optional<std::int64_t> retry_after_ms = std::nullopt)
-        : ConnectionError(message), status_(status), retry_after_ms_(retry_after_ms) {}
+              std::optional<std::int64_t> retry_after_ms = std::nullopt,
+              std::optional<std::int64_t> edge_code = std::nullopt)
+        : ConnectionError(message), status_(status), retry_after_ms_(retry_after_ms),
+          edge_code_(edge_code) {}
 
     [[nodiscard]] int status() const noexcept { return status_; }
+
+    /// The non-zero `code` from the edge's JSON error envelope (for example 1410
+    /// or 2003). Empty when the body carries none.
+    [[nodiscard]] std::optional<std::int64_t> edge_code() const noexcept { return edge_code_; }
 
     /// `Retry-After` on HTTP 429, in milliseconds. Empty when the header is absent.
     [[nodiscard]] std::optional<std::int64_t> retry_after_ms() const noexcept {
@@ -65,6 +71,7 @@ public:
 private:
     int status_;
     std::optional<std::int64_t> retry_after_ms_;
+    std::optional<std::int64_t> edge_code_;
 };
 
 class EncryptionError : public Error {

@@ -42,10 +42,9 @@ GODARK_API std::map<std::string, uint64_t> parse_symbol_map_from_instruments(
 /// Map WS or REST base URL to HTTP origin for public ``/api/v1/instruments``.
 GODARK_API std::string http_origin_for_instruments(std::string base_url);
 
-/// Fetch symbol map from edge; fall back to offline map when unreachable.
-GODARK_API std::map<std::string, uint64_t> load_symbol_map_from_edge(const std::string& base_url);
-
-/// Fetch instrument metadata (ids + decimals) from edge; empty on failure.
+/// Fetch instrument metadata (ids + decimals) from edge. Throws ConnectionError
+/// when the catalog cannot be loaded or is empty: a wrong symbol id or decimal
+/// scale would route or price orders on the wrong book.
 GODARK_API std::map<std::string, InstrumentInfo> load_instruments_from_edge(
     const std::string& base_url);
 

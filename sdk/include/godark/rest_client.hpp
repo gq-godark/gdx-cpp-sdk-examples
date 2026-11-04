@@ -6,12 +6,15 @@
 #include <godark/types.hpp>
 #include <godark/visibility.hpp>
 
+#include <array>
 #include <chrono>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <vector>
 
 #include <nlohmann/json.hpp>
 
@@ -24,15 +27,41 @@ class RestTransport;
 /// godark-dex.com (and unknown hosts) → Testnet.
 [[nodiscard]] GODARK_API Environment infer_environment_from_rest_url(std::string_view rest_base);
 
+/// Open one HPKE base ciphertext (X25519, HKDF-SHA256, AES-256-GCM) with a raw
+/// 32-byte private key. Use it on a sealed history record's wrapped content key.
+/// Throws `EncryptionError` if the key, encapped key, or tag does not match.
+[[nodiscard]] GODARK_API std::vector<uint8_t> open_base(
+    const std::array<uint8_t, 32>& private_key, const std::vector<uint8_t>& encapped_key,
+    const std::vector<uint8_t>& info, const std::vector<uint8_t>& ciphertext,
+    const std::vector<uint8_t>& aad);
+
+/// A viewing key exported from the web app (Settings, Encryption). It opens
+/// every record sealed to `key_version` and cannot trade.
+struct ViewingKey {
+    std::array<uint8_t, 32> account{};
+    uint32_t key_version = 0;
+    std::array<uint8_t, 32> private_key{};
+};
+
+/// Parse the `gdxview1...` text: format | account | key_version (u32 BE) | private key.
+/// Throws `std::invalid_argument` if the text is not a GoDark viewing key.
+[[nodiscard]] GODARK_API ViewingKey parse_viewing_key(std::string_view text);
+
+/// Plaintext inside one `SealedRecord` envelope, opened with the viewing private key.
+[[nodiscard]] GODARK_API std::vector<uint8_t> open_sealed_record(
+    const std::vector<uint8_t>& envelope, const std::array<uint8_t, 32>& private_key);
+
+/// Open one order history envelope. `order_status` is the terminal status.
+[[nodiscard]] GODARK_API PrivateOrder open_order_history(
+    const std::vector<uint8_t>& envelope, const std::array<uint8_t, 32>& private_key);
+
 /// REST-only trading client (AES-GCM encrypted orders via `/api/v1/*`).
-/// Mirrors the Phase-B Python/Rust/JS SDKs: encrypt/decrypt locally; edge forwards ciphertext only.
+/// Orders are encrypted and decrypted locally; the edge forwards ciphertext only.
 class GODARK_API GodarkRestClient {
 public:
     struct Config {
-        /// Either `legacy_api_key` (opaque WebSocket-style token; cannot sign REST)
-        /// OR (`api_key_id` + `private_key`). Protected REST requires the key
-        /// pair. Each request is Ed25519-signed; there is no access token.
-        std::optional<std::string> legacy_api_key;
+        /// `api_key_id` + `private_key`. Each protected request is
+        /// Ed25519-signed; there is no access token.
         std::optional<std::string> api_key_id;
         /// PKCS#8 PEM Ed25519 private key, or a path to that PEM.
         std::optional<std::string> private_key;
@@ -41,16 +70,14 @@ public:
         /// account and does not return one. Required for `connect()`. Local
         /// stack account: `4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM`.
         std::optional<std::string> account;
-        /// Deprecated UUID-era alias, used only when `account` is unset.
-        std::optional<std::string> user_uuid;
         /// Pinned sequencer HPKE public key (hex). Resolves as: this field >
-        /// `GDX_HPKE_STATIC_PUBLIC_KEY` (and aliases) > baked pin inferred from
+        /// `GDX_HPKE_STATIC_PUBLIC_KEY` or `GODARK_HPKE_STATIC_PUBLIC_KEY` > baked pin inferred from
         /// [`rest_base_url`] (Testnet/Devnet); Localnet has no baked pin.
         std::optional<std::string> hpke_static_public_key_hex;
-        /// Overrides applied after edge fetch (or sole map when [`explicit_symbol_map`]).
-        std::unordered_map<std::string, uint64_t> symbol_overrides;
-        /// When true, use [`symbol_overrides`] only and skip edge instruments fetch.
-        bool explicit_symbol_map = false;
+        /// Instrument catalog: symbol id and decimal scales per symbol. When
+        /// unset, `connect()` loads it from edge ``GET /api/v1/instruments``.
+        /// When set, it is used as-is and no fetch happens.
+        std::optional<std::map<std::string, InstrumentInfo>> instruments;
         /// Deadline for a normal REST call, in seconds. `0` uses 60.
         int request_timeout_sec = 60;
         /// Deadline for the one recovery Get Order, in seconds. `0` uses
@@ -68,10 +95,6 @@ public:
 
     [[nodiscard]] bool is_session_established() const;
     [[nodiscard]] std::optional<std::string> account() const;
-    /// Deprecated compatibility alias for [`account()`].
-    [[nodiscard]] std::optional<std::string> user_uuid() const;
-    /// Always empty. The edge does not issue a REST access token or scope.
-    [[nodiscard]] std::optional<std::string> token_scope() const;
 
     void connect();
     void disconnect();
@@ -100,15 +123,12 @@ public:
 
     OrderAck cancel_order(const std::string& order_id, const std::string& symbol);
 
-    /// Get Order by client id, then cancel on the row's symbol (`symbol` is the
-    /// fallback). A terminal row throws `OrderError` and sends no cancel.
-    OrderAck cancel_order_by_client_id(const std::string& client_order_id, const std::string& symbol);
+    /// Get Order by client id, then cancel on the row's symbol. A terminal row
+    /// throws `OrderError` and sends no cancel.
+    OrderAck cancel_order_by_client_id(const std::string& client_order_id);
 
     OrderAck modify_order(const std::string& order_id, const std::string& symbol,
-        std::optional<std::string> new_price, std::optional<std::string> new_quantity,
-        std::optional<std::string> new_trigger_price = std::nullopt);
-
-    LeverageSettings get_leverage();
+        std::optional<std::string> new_price, std::optional<std::string> new_quantity);
 
     OrderAck update_leverage(const std::string& symbol, uint32_t leverage);
 
@@ -118,7 +138,7 @@ public:
     /// Live positions via encrypted `POST /api/v1/positions`.
     PositionsSnapshot get_positions();
 
-    /// Live account margin via encrypted `POST /api/v1/account`.
+    /// Account summary via encrypted `POST /api/v1/account`.
     AccountSummaryUpdate get_account();
 
     /// Encrypted Get Order by venue id. Unknown ids and other accounts are both
@@ -131,17 +151,6 @@ public:
     /// Poll `get_order` until status is terminal (`is_terminal`).
     PrivateOrder await_terminal_status(const std::string& order_id, std::chrono::milliseconds timeout);
 
-    /// `GET /api/v1/auth/me`. Current gdx-core accepts a browser session cookie
-    /// on this route and refuses API-key signatures. Prefer [`account()`] and
-    /// [`get_account()`].
-    MeProfile get_me();
-
-    /// Fetch on-chain balance snapshot for `owner` (Solana base58 wallet pubkey).
-    Balance get_balance(const std::string& owner);
-
-    /// Convenience: resolves wallet_address via `get_me()` (cached), then calls `get_balance`.
-    Balance get_my_balance();
-
     /// Public `GET /api/v1/market-data/funding-rates` (no connect required).
     nlohmann::json get_funding_rates();
 
@@ -150,6 +159,13 @@ public:
 
     /// Public `GET /api/v1/market-data/volume` (no connect required).
     nlohmann::json get_volume();
+
+    /// Signed `GET /api/v1/history/records`. `records` are base64 sealed envelopes.
+    /// Connect is not required. Open each record with `godark::open_order_history`
+    /// and the key from `godark::parse_viewing_key`.
+    nlohmann::json get_history_records(const std::string& kind = "order",
+                                       std::optional<int> limit = std::nullopt,
+                                       const std::optional<std::string>& cursor = std::nullopt);
 
     /// Bulk cancel-replace via encrypted `POST /api/v1/orders/massQuote`.
     MassQuoteAck mass_quote(const std::string& symbol, const std::vector<MassQuoteLegInput>& legs,

@@ -74,7 +74,7 @@ Optional:
   resolves the account from the API key and does not return it. WebSocket
   login may still return `account` on the auth ack. Local stack account:
   `4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM`.
-- `GDX_HPKE_STATIC_PUBLIC_KEY` — sequencer HPKE static public key (64 hex). Required for **localnet/devnet** encrypted trading Aliases: `GDX_HPKE_STATIC_PUBKEY`, `GODARK_HPKE_STATIC_PUBLIC_KEY`, `VITE_GDX_HPKE_STATIC_PUBKEY`.
+- `GDX_HPKE_STATIC_PUBLIC_KEY` — sequencer HPKE static public key (64 hex). Required for **localnet**. Devnet and testnet use the baked pin unless this is set. Also read: `GODARK_HPKE_STATIC_PUBLIC_KEY`.
 - `GODARK_LIVE_PRICE` / `GDX_LIVE_PRICE` — explicit mark override for an
   isolated live run. When set, trading samples use it before open-interest or
   position-derived marks; use a current venue mark because oracle guards still
@@ -190,15 +190,15 @@ Environment **names** (values stay in `.env`, never in source):
 
 Key-pair WebSocket login signs `{timestamp}GET/ws/v1` with the same Ed25519 key and sends `api_key`, timestamp, and signature. It does not mint a REST access token.
 
-**Subscribe.** Trading `subscribe` / `unsubscribe` accept `orders`, `positions`, `volume`, `open_interest`, and `funding_rate`. An unknown channel throws immediately (`ConnectionError`) instead of waiting out the command timeout. `/ws/v1` does not serve trades or L2; order book and trades need the gomarket socket (`GODARK_MARKET_DATA_USE_GOMARKET=1` or `GODARK_MARKET_DATA_WS_URL`).
+**Subscribe.** Trading `subscribe` / `unsubscribe` accept `orders`, `positions`, `volume`, `open_interest`, and `funding_rate`. An unknown channel throws immediately (`ConnectionError`) instead of waiting out the command timeout. `/ws/v1` does not serve trades or an L2 book. Public volume, open interest, and funding rate use `MarketDataClient` on `/ws/v1`.
 
-**Place.** Prices and sizes are `std::string` only (`"0.001"`, `"86705.5"`). There are no `double` overloads. The samples send a post-only limit at least 500 away from a live mark, size at most `0.001`, on the BTC tick from `/api/v1/instruments` (0.5 on localnet). `slippage_bps` applies only to `MARKET` and `STOP_MARKET`. `PEG` is not post-only. The full WebSocket place also takes `aon`, `min_fill_size` (decimal string), and `expiry_time`.
+**Place.** Prices and sizes are `std::string` only (`"0.001"`, `"86705.5"`). There are no `double` overloads. The samples send a post-only limit at least 500 away from a live mark, size at most `0.001`, on the BTC tick from `/api/v1/instruments` (0.5 on localnet). `slippage_bps` applies only to `MARKET`. `PEG` is not post-only. The full WebSocket place also takes `aon`, `min_fill_size` (decimal string), and `expiry_time`.
 
 **Client-order id.** A bot-generated id is sealed inside the encrypted place. The sequencer owns the live mapping. There is no `POST /orders/_register_coid`. If the place outcome is unknown, query Get Order by that client id before retrying, then cancel the returned venue order id. Disconnect does not cancel resting orders.
 
 **Account.** `GodarkRestClient::get_account()` returns `AccountSummaryUpdate`. Its `summary` holds `AccountSummary` (`cash_balance`, `equity`, `available`, `withdrawable`, and the margin totals), or is empty when the sequencer has not sent totals yet. Empty means unknown, not zero.
 
-**Read a position.** After `subscribe({"positions"})`, use `on_position_update` / `try_recv_position()`, or `GodarkRestClient::get_positions()`.
+**Read positions.** After `subscribe({"positions"})`, use `on_positions_snapshot` / `try_recv_positions_snapshot()`, or `GodarkRestClient::get_positions()`.
 
 **Cancel.** `cancel_order(order_id, symbol)` on either client, or `cancel_all_orders` on the WebSocket client.
 

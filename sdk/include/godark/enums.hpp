@@ -31,8 +31,8 @@ inline Side side_from_string(std::string_view s) {
 
 inline Side side_from_proto(int v) {
     switch (v) {
-        case 1: return Side::BUY;
-        case 2: return Side::SELL;
+        case static_cast<int>(Side::BUY): return Side::BUY;
+        case static_cast<int>(Side::SELL): return Side::SELL;
         default: throw std::invalid_argument("Unknown Side proto value: " + std::to_string(v));
     }
 }
@@ -45,8 +45,6 @@ enum class OrderType : int {
     MARKET      = 1,
     LIMIT       = 2,
     PEG         = 3,
-    STOP_MARKET = 4,
-    STOP_LIMIT  = 5,
 };
 
 inline std::string to_string(OrderType v) {
@@ -54,8 +52,6 @@ inline std::string to_string(OrderType v) {
         case OrderType::MARKET:      return "MARKET";
         case OrderType::LIMIT:       return "LIMIT";
         case OrderType::PEG:         return "PEG";
-        case OrderType::STOP_MARKET: return "STOP_MARKET";
-        case OrderType::STOP_LIMIT:  return "STOP_LIMIT";
     }
     throw std::invalid_argument("Unknown OrderType value");
 }
@@ -64,18 +60,14 @@ inline OrderType order_type_from_string(std::string_view s) {
     if (s == "MARKET")      return OrderType::MARKET;
     if (s == "LIMIT")       return OrderType::LIMIT;
     if (s == "PEG")         return OrderType::PEG;
-    if (s == "STOP_MARKET") return OrderType::STOP_MARKET;
-    if (s == "STOP_LIMIT")  return OrderType::STOP_LIMIT;
     throw std::invalid_argument("Unknown OrderType string: " + std::string(s));
 }
 
 inline OrderType order_type_from_proto(int v) {
     switch (v) {
-        case 1: return OrderType::MARKET;
-        case 2: return OrderType::LIMIT;
-        case 3: return OrderType::PEG;
-        case 4: return OrderType::STOP_MARKET;
-        case 5: return OrderType::STOP_LIMIT;
+        case static_cast<int>(OrderType::MARKET): return OrderType::MARKET;
+        case static_cast<int>(OrderType::LIMIT): return OrderType::LIMIT;
+        case static_cast<int>(OrderType::PEG): return OrderType::PEG;
         default: throw std::invalid_argument("Unknown OrderType proto value: " + std::to_string(v));
     }
 }
@@ -111,10 +103,10 @@ inline TimeInForce time_in_force_from_string(std::string_view s) {
 
 inline TimeInForce time_in_force_from_proto(int v) {
     switch (v) {
-        case 1: return TimeInForce::GTC;
-        case 2: return TimeInForce::IOC;
-        case 3: return TimeInForce::FOK;
-        case 4: return TimeInForce::GTD;
+        case static_cast<int>(TimeInForce::GTC): return TimeInForce::GTC;
+        case static_cast<int>(TimeInForce::IOC): return TimeInForce::IOC;
+        case static_cast<int>(TimeInForce::FOK): return TimeInForce::FOK;
+        case static_cast<int>(TimeInForce::GTD): return TimeInForce::GTD;
         default: throw std::invalid_argument("Unknown TimeInForce proto value: " + std::to_string(v));
     }
 }
@@ -134,10 +126,10 @@ inline int to_proto(StpMode v) { return static_cast<int>(v); }
 
 inline StpMode stp_mode_from_proto(int v) {
     switch (v) {
-        case 0: return StpMode::Unspecified;
-        case 1: return StpMode::CancelResting;
-        case 2: return StpMode::CancelAggressor;
-        case 3: return StpMode::CancelBoth;
+        case static_cast<int>(StpMode::Unspecified): return StpMode::Unspecified;
+        case static_cast<int>(StpMode::CancelResting): return StpMode::CancelResting;
+        case static_cast<int>(StpMode::CancelAggressor): return StpMode::CancelAggressor;
+        case static_cast<int>(StpMode::CancelBoth): return StpMode::CancelBoth;
         default: throw std::invalid_argument("Unknown StpMode proto value: " + std::to_string(v));
     }
 }
@@ -158,9 +150,6 @@ enum class OrderStatus : int {
     FILLED           = 3,
     CANCELLED        = 4,
     REJECTED         = 5,
-    /// Stop parent after its trigger spawned a child order. Terminal.
-    /// The child venue id is `triggered_order_id`.
-    TRIGGERED        = 6,
 };
 
 inline std::string to_string(OrderStatus v) {
@@ -170,7 +159,6 @@ inline std::string to_string(OrderStatus v) {
         case OrderStatus::FILLED:           return "FILLED";
         case OrderStatus::CANCELLED:        return "CANCELLED";
         case OrderStatus::REJECTED:         return "REJECTED";
-        case OrderStatus::TRIGGERED:        return "TRIGGERED";
     }
     throw std::invalid_argument("Unknown OrderStatus value");
 }
@@ -181,28 +169,26 @@ inline OrderStatus order_status_from_string(std::string_view s) {
     if (s == "FILLED")           return OrderStatus::FILLED;
     if (s == "CANCELLED")        return OrderStatus::CANCELLED;
     if (s == "REJECTED")         return OrderStatus::REJECTED;
-    if (s == "TRIGGERED")        return OrderStatus::TRIGGERED;
     throw std::invalid_argument("Unknown OrderStatus string: " + std::string(s));
 }
 
 inline OrderStatus order_status_from_proto(int v) {
     switch (v) {
-        case 1: return OrderStatus::NEW;
-        case 2: return OrderStatus::PARTIALLY_FILLED;
-        case 3: return OrderStatus::FILLED;
-        case 4: return OrderStatus::CANCELLED;
-        case 5: return OrderStatus::REJECTED;
-        case 6: return OrderStatus::TRIGGERED;
+        case static_cast<int>(OrderStatus::NEW): return OrderStatus::NEW;
+        case static_cast<int>(OrderStatus::PARTIALLY_FILLED): return OrderStatus::PARTIALLY_FILLED;
+        case static_cast<int>(OrderStatus::FILLED): return OrderStatus::FILLED;
+        case static_cast<int>(OrderStatus::CANCELLED): return OrderStatus::CANCELLED;
+        case static_cast<int>(OrderStatus::REJECTED): return OrderStatus::REJECTED;
         default: throw std::invalid_argument("Unknown OrderStatus proto value: " + std::to_string(v));
     }
 }
 
 inline int to_proto(OrderStatus v) { return static_cast<int>(v); }
 
-/// FILLED, CANCELLED, REJECTED, and TRIGGERED are terminal.
+/// FILLED, CANCELLED, and REJECTED are terminal.
 inline bool is_terminal(OrderStatus v) noexcept {
     return v == OrderStatus::FILLED || v == OrderStatus::CANCELLED
-        || v == OrderStatus::REJECTED || v == OrderStatus::TRIGGERED;
+        || v == OrderStatus::REJECTED;
 }
 
 // ----- OrderUpdateType -----
@@ -216,6 +202,8 @@ enum class OrderUpdateType : int {
     MODIFIED         = 6,
     CANCEL_REJECTED  = 7,
     MODIFY_REJECTED  = 8,
+    /// Received and recorded by the sequencer; validation pending, not on the book.
+    ACK              = 9,
 };
 
 inline std::string to_string(OrderUpdateType v) {
@@ -228,6 +216,7 @@ inline std::string to_string(OrderUpdateType v) {
         case OrderUpdateType::MODIFIED:         return "MODIFIED";
         case OrderUpdateType::CANCEL_REJECTED:  return "CANCEL_REJECTED";
         case OrderUpdateType::MODIFY_REJECTED:  return "MODIFY_REJECTED";
+        case OrderUpdateType::ACK:              return "ACK";
     }
     throw std::invalid_argument("Unknown OrderUpdateType value");
 }
@@ -241,71 +230,26 @@ inline OrderUpdateType order_update_type_from_string(std::string_view s) {
     if (s == "MODIFIED")         return OrderUpdateType::MODIFIED;
     if (s == "CANCEL_REJECTED")  return OrderUpdateType::CANCEL_REJECTED;
     if (s == "MODIFY_REJECTED")  return OrderUpdateType::MODIFY_REJECTED;
+    if (s == "ACK")              return OrderUpdateType::ACK;
     throw std::invalid_argument("Unknown OrderUpdateType string: " + std::string(s));
 }
 
 inline OrderUpdateType order_update_type_from_proto(int v) {
     switch (v) {
-        case 1: return OrderUpdateType::OPEN;
-        case 2: return OrderUpdateType::FILLED;
-        case 3: return OrderUpdateType::PARTIALLY_FILLED;
-        case 4: return OrderUpdateType::CANCELLED;
-        case 5: return OrderUpdateType::REJECTED;
-        case 6: return OrderUpdateType::MODIFIED;
-        case 7: return OrderUpdateType::CANCEL_REJECTED;
-        case 8: return OrderUpdateType::MODIFY_REJECTED;
+        case static_cast<int>(OrderUpdateType::OPEN): return OrderUpdateType::OPEN;
+        case static_cast<int>(OrderUpdateType::FILLED): return OrderUpdateType::FILLED;
+        case static_cast<int>(OrderUpdateType::PARTIALLY_FILLED): return OrderUpdateType::PARTIALLY_FILLED;
+        case static_cast<int>(OrderUpdateType::CANCELLED): return OrderUpdateType::CANCELLED;
+        case static_cast<int>(OrderUpdateType::REJECTED): return OrderUpdateType::REJECTED;
+        case static_cast<int>(OrderUpdateType::MODIFIED): return OrderUpdateType::MODIFIED;
+        case static_cast<int>(OrderUpdateType::CANCEL_REJECTED): return OrderUpdateType::CANCEL_REJECTED;
+        case static_cast<int>(OrderUpdateType::MODIFY_REJECTED): return OrderUpdateType::MODIFY_REJECTED;
+        case static_cast<int>(OrderUpdateType::ACK): return OrderUpdateType::ACK;
         default: throw std::invalid_argument("Unknown OrderUpdateType proto value: " + std::to_string(v));
     }
 }
 
 inline int to_proto(OrderUpdateType v) { return static_cast<int>(v); }
-
-// ----- PositionUpdateType -----
-
-enum class PositionUpdateType : int {
-    SNAPSHOT        = 1,
-    OPEN            = 2,
-    INCREASE        = 3,
-    DECREASE        = 4,
-    CLOSE           = 5,
-    FUNDING_APPLIED = 6,
-};
-
-inline std::string to_string(PositionUpdateType v) {
-    switch (v) {
-        case PositionUpdateType::SNAPSHOT:        return "SNAPSHOT";
-        case PositionUpdateType::OPEN:            return "OPEN";
-        case PositionUpdateType::INCREASE:        return "INCREASE";
-        case PositionUpdateType::DECREASE:        return "DECREASE";
-        case PositionUpdateType::CLOSE:           return "CLOSE";
-        case PositionUpdateType::FUNDING_APPLIED: return "FUNDING_APPLIED";
-    }
-    throw std::invalid_argument("Unknown PositionUpdateType value");
-}
-
-inline PositionUpdateType position_update_type_from_string(std::string_view s) {
-    if (s == "SNAPSHOT")        return PositionUpdateType::SNAPSHOT;
-    if (s == "OPEN")            return PositionUpdateType::OPEN;
-    if (s == "INCREASE")        return PositionUpdateType::INCREASE;
-    if (s == "DECREASE")        return PositionUpdateType::DECREASE;
-    if (s == "CLOSE")           return PositionUpdateType::CLOSE;
-    if (s == "FUNDING_APPLIED") return PositionUpdateType::FUNDING_APPLIED;
-    throw std::invalid_argument("Unknown PositionUpdateType string: " + std::string(s));
-}
-
-inline PositionUpdateType position_update_type_from_proto(int v) {
-    switch (v) {
-        case 1: return PositionUpdateType::SNAPSHOT;
-        case 2: return PositionUpdateType::OPEN;
-        case 3: return PositionUpdateType::INCREASE;
-        case 4: return PositionUpdateType::DECREASE;
-        case 5: return PositionUpdateType::CLOSE;
-        case 6: return PositionUpdateType::FUNDING_APPLIED;
-        default: throw std::invalid_argument("Unknown PositionUpdateType proto value: " + std::to_string(v));
-    }
-}
-
-inline int to_proto(PositionUpdateType v) { return static_cast<int>(v); }
 
 // ----- CancelReason -----
 
@@ -321,6 +265,8 @@ enum class CancelReason : int {
     REDUCE_ONLY    = 9,
     STP_EXPIRE_TAKER = 10,
     STP_CANCEL_RESTING = 11,
+    /// The taker's minimum fill size could not be met by the rest of the book.
+    MIN_FILL_REMAINDER = 12,
 };
 
 inline std::string to_string(CancelReason v) {
@@ -336,6 +282,7 @@ inline std::string to_string(CancelReason v) {
         case CancelReason::REDUCE_ONLY:    return "REDUCE_ONLY";
         case CancelReason::STP_EXPIRE_TAKER: return "STP_EXPIRE_TAKER";
         case CancelReason::STP_CANCEL_RESTING: return "STP_CANCEL_RESTING";
+        case CancelReason::MIN_FILL_REMAINDER: return "MIN_FILL_REMAINDER";
     }
     throw std::invalid_argument("Unknown CancelReason value");
 }
@@ -352,22 +299,24 @@ inline CancelReason cancel_reason_from_string(std::string_view s) {
     if (s == "REDUCE_ONLY")    return CancelReason::REDUCE_ONLY;
     if (s == "STP_EXPIRE_TAKER") return CancelReason::STP_EXPIRE_TAKER;
     if (s == "STP_CANCEL_RESTING") return CancelReason::STP_CANCEL_RESTING;
+    if (s == "MIN_FILL_REMAINDER") return CancelReason::MIN_FILL_REMAINDER;
     throw std::invalid_argument("Unknown CancelReason string: " + std::string(s));
 }
 
 inline CancelReason cancel_reason_from_proto(int v) {
     switch (v) {
-        case 1: return CancelReason::USER_REQUESTED;
-        case 2: return CancelReason::IOC_REMAINDER;
-        case 3: return CancelReason::FOK_NOT_FILLED;
-        case 4: return CancelReason::EXPIRED;
-        case 5: return CancelReason::SYSTEM;
-        case 6: return CancelReason::ADL;
-        case 7: return CancelReason::LIQUIDATED_CANCELED;
-        case 8: return CancelReason::MARGIN_CANCELED;
-        case 9: return CancelReason::REDUCE_ONLY;
-        case 10: return CancelReason::STP_EXPIRE_TAKER;
-        case 11: return CancelReason::STP_CANCEL_RESTING;
+        case static_cast<int>(CancelReason::USER_REQUESTED): return CancelReason::USER_REQUESTED;
+        case static_cast<int>(CancelReason::IOC_REMAINDER): return CancelReason::IOC_REMAINDER;
+        case static_cast<int>(CancelReason::FOK_NOT_FILLED): return CancelReason::FOK_NOT_FILLED;
+        case static_cast<int>(CancelReason::EXPIRED): return CancelReason::EXPIRED;
+        case static_cast<int>(CancelReason::SYSTEM): return CancelReason::SYSTEM;
+        case static_cast<int>(CancelReason::ADL): return CancelReason::ADL;
+        case static_cast<int>(CancelReason::LIQUIDATED_CANCELED): return CancelReason::LIQUIDATED_CANCELED;
+        case static_cast<int>(CancelReason::MARGIN_CANCELED): return CancelReason::MARGIN_CANCELED;
+        case static_cast<int>(CancelReason::REDUCE_ONLY): return CancelReason::REDUCE_ONLY;
+        case static_cast<int>(CancelReason::STP_EXPIRE_TAKER): return CancelReason::STP_EXPIRE_TAKER;
+        case static_cast<int>(CancelReason::STP_CANCEL_RESTING): return CancelReason::STP_CANCEL_RESTING;
+        case static_cast<int>(CancelReason::MIN_FILL_REMAINDER): return CancelReason::MIN_FILL_REMAINDER;
         default: throw std::invalid_argument("Unknown CancelReason proto value: " + std::to_string(v));
     }
 }
@@ -375,17 +324,18 @@ inline CancelReason cancel_reason_from_proto(int v) {
 /// Unknown optional proto values stay unset. They do not fail the row.
 inline std::optional<CancelReason> known_cancel_reason(int v) {
     switch (v) {
-        case 1: return CancelReason::USER_REQUESTED;
-        case 2: return CancelReason::IOC_REMAINDER;
-        case 3: return CancelReason::FOK_NOT_FILLED;
-        case 4: return CancelReason::EXPIRED;
-        case 5: return CancelReason::SYSTEM;
-        case 6: return CancelReason::ADL;
-        case 7: return CancelReason::LIQUIDATED_CANCELED;
-        case 8: return CancelReason::MARGIN_CANCELED;
-        case 9: return CancelReason::REDUCE_ONLY;
-        case 10: return CancelReason::STP_EXPIRE_TAKER;
-        case 11: return CancelReason::STP_CANCEL_RESTING;
+        case static_cast<int>(CancelReason::USER_REQUESTED): return CancelReason::USER_REQUESTED;
+        case static_cast<int>(CancelReason::IOC_REMAINDER): return CancelReason::IOC_REMAINDER;
+        case static_cast<int>(CancelReason::FOK_NOT_FILLED): return CancelReason::FOK_NOT_FILLED;
+        case static_cast<int>(CancelReason::EXPIRED): return CancelReason::EXPIRED;
+        case static_cast<int>(CancelReason::SYSTEM): return CancelReason::SYSTEM;
+        case static_cast<int>(CancelReason::ADL): return CancelReason::ADL;
+        case static_cast<int>(CancelReason::LIQUIDATED_CANCELED): return CancelReason::LIQUIDATED_CANCELED;
+        case static_cast<int>(CancelReason::MARGIN_CANCELED): return CancelReason::MARGIN_CANCELED;
+        case static_cast<int>(CancelReason::REDUCE_ONLY): return CancelReason::REDUCE_ONLY;
+        case static_cast<int>(CancelReason::STP_EXPIRE_TAKER): return CancelReason::STP_EXPIRE_TAKER;
+        case static_cast<int>(CancelReason::STP_CANCEL_RESTING): return CancelReason::STP_CANCEL_RESTING;
+        case static_cast<int>(CancelReason::MIN_FILL_REMAINDER): return CancelReason::MIN_FILL_REMAINDER;
         default: return std::nullopt;
     }
 }
@@ -403,20 +353,20 @@ enum class TpslStatus : int {
 
 inline TpslStatus tpsl_status_from_proto(int v) {
     switch (v) {
-        case 1: return TpslStatus::PENDING;
-        case 2: return TpslStatus::ACTIVE;
-        case 3: return TpslStatus::TRIGGERED;
-        case 4: return TpslStatus::CANCELLED;
+        case static_cast<int>(TpslStatus::PENDING): return TpslStatus::PENDING;
+        case static_cast<int>(TpslStatus::ACTIVE): return TpslStatus::ACTIVE;
+        case static_cast<int>(TpslStatus::TRIGGERED): return TpslStatus::TRIGGERED;
+        case static_cast<int>(TpslStatus::CANCELLED): return TpslStatus::CANCELLED;
         default: throw std::invalid_argument("Unknown TpslStatus proto value: " + std::to_string(v));
     }
 }
 
 inline std::optional<TpslStatus> known_tpsl_status(int v) {
     switch (v) {
-        case 1: return TpslStatus::PENDING;
-        case 2: return TpslStatus::ACTIVE;
-        case 3: return TpslStatus::TRIGGERED;
-        case 4: return TpslStatus::CANCELLED;
+        case static_cast<int>(TpslStatus::PENDING): return TpslStatus::PENDING;
+        case static_cast<int>(TpslStatus::ACTIVE): return TpslStatus::ACTIVE;
+        case static_cast<int>(TpslStatus::TRIGGERED): return TpslStatus::TRIGGERED;
+        case static_cast<int>(TpslStatus::CANCELLED): return TpslStatus::CANCELLED;
         default: return std::nullopt;
     }
 }
@@ -429,26 +379,29 @@ enum class CloseReason : int {
     STOP_LOSS = 3,
     ADL = 4,
     LIQUIDATION = 5,
+    WIND_DOWN = 6,
 };
 
 inline CloseReason close_reason_from_proto(int v) {
     switch (v) {
-        case 1: return CloseReason::MANUAL;
-        case 2: return CloseReason::TAKE_PROFIT;
-        case 3: return CloseReason::STOP_LOSS;
-        case 4: return CloseReason::ADL;
-        case 5: return CloseReason::LIQUIDATION;
+        case static_cast<int>(CloseReason::MANUAL): return CloseReason::MANUAL;
+        case static_cast<int>(CloseReason::TAKE_PROFIT): return CloseReason::TAKE_PROFIT;
+        case static_cast<int>(CloseReason::STOP_LOSS): return CloseReason::STOP_LOSS;
+        case static_cast<int>(CloseReason::ADL): return CloseReason::ADL;
+        case static_cast<int>(CloseReason::LIQUIDATION): return CloseReason::LIQUIDATION;
+        case static_cast<int>(CloseReason::WIND_DOWN): return CloseReason::WIND_DOWN;
         default: throw std::invalid_argument("Unknown CloseReason proto value: " + std::to_string(v));
     }
 }
 
 inline std::optional<CloseReason> known_close_reason(int v) {
     switch (v) {
-        case 1: return CloseReason::MANUAL;
-        case 2: return CloseReason::TAKE_PROFIT;
-        case 3: return CloseReason::STOP_LOSS;
-        case 4: return CloseReason::ADL;
-        case 5: return CloseReason::LIQUIDATION;
+        case static_cast<int>(CloseReason::MANUAL): return CloseReason::MANUAL;
+        case static_cast<int>(CloseReason::TAKE_PROFIT): return CloseReason::TAKE_PROFIT;
+        case static_cast<int>(CloseReason::STOP_LOSS): return CloseReason::STOP_LOSS;
+        case static_cast<int>(CloseReason::ADL): return CloseReason::ADL;
+        case static_cast<int>(CloseReason::LIQUIDATION): return CloseReason::LIQUIDATION;
+        case static_cast<int>(CloseReason::WIND_DOWN): return CloseReason::WIND_DOWN;
         default: return std::nullopt;
     }
 }

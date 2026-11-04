@@ -11,6 +11,7 @@
 #include <godark/rest_client.hpp>
 #include "dotenv.hpp"
 #include "live_mark.hpp"
+#include "trade_safety.hpp"
 
 int main() {
     godark_examples::load_dotenv();
@@ -123,6 +124,15 @@ int main() {
         }
         std::cout << "cancelled success=" << cancel.success << " order_id=" << cancel.order_id
                   << "\n";
+        std::vector<std::string> open_ids;
+        for (const auto& row : client.get_open_orders().rows) {
+            open_ids.push_back(row.order_id);
+        }
+        if (godark_examples::order_still_open(open_ids, ack.order_id)) {
+            std::cerr << "order still open: " << ack.order_id << "\n";
+            client.disconnect();
+            return 1;
+        }
 
         bool flat = true;
         for (const auto& row : client.get_positions().rows) {

@@ -6,12 +6,15 @@
 #include <godark/types.hpp>
 #include <godark/visibility.hpp>
 
+#include <array>
 #include <chrono>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <vector>
 
 #include <nlohmann/json.hpp>
 
@@ -23,6 +26,14 @@ class RestTransport;
 /// localhost/127.0.0.1 → Localnet; "devnet" → Devnet;
 /// godark-dex.com (and unknown hosts) → Testnet.
 [[nodiscard]] GODARK_API Environment infer_environment_from_rest_url(std::string_view rest_base);
+
+/// Open one HPKE base ciphertext (X25519, HKDF-SHA256, AES-256-GCM) with a raw
+/// 32-byte private key. Use it on a sealed history record's wrapped content key.
+/// Throws `EncryptionError` if the key, encapped key, or tag does not match.
+[[nodiscard]] GODARK_API std::vector<uint8_t> open_base(
+    const std::array<uint8_t, 32>& private_key, const std::vector<uint8_t>& encapped_key,
+    const std::vector<uint8_t>& info, const std::vector<uint8_t>& ciphertext,
+    const std::vector<uint8_t>& aad);
 
 /// REST-only trading client (AES-GCM encrypted orders via `/api/v1/*`).
 /// Orders are encrypted and decrypted locally; the edge forwards ciphertext only.
@@ -40,7 +51,7 @@ public:
         /// stack account: `4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM`.
         std::optional<std::string> account;
         /// Pinned sequencer HPKE public key (hex). Resolves as: this field >
-        /// `GDX_HPKE_STATIC_PUBLIC_KEY` (and aliases) > baked pin inferred from
+        /// `GDX_HPKE_STATIC_PUBLIC_KEY` or `GODARK_HPKE_STATIC_PUBLIC_KEY` > baked pin inferred from
         /// [`rest_base_url`] (Testnet/Devnet); Localnet has no baked pin.
         std::optional<std::string> hpke_static_public_key_hex;
         /// Instrument catalog: symbol id and decimal scales per symbol. When
@@ -128,6 +139,12 @@ public:
 
     /// Public `GET /api/v1/market-data/volume` (no connect required).
     nlohmann::json get_volume();
+
+    /// Signed `GET /api/v1/history/records`. `records` are base64 sealed envelopes.
+    /// Connect is not required. Open a content key with `godark::open_base`.
+    nlohmann::json get_history_records(const std::string& kind = "order",
+                                       std::optional<int> limit = std::nullopt,
+                                       const std::optional<std::string>& cursor = std::nullopt);
 
     /// Bulk cancel-replace via encrypted `POST /api/v1/orders/massQuote`.
     MassQuoteAck mass_quote(const std::string& symbol, const std::vector<MassQuoteLegInput>& legs,

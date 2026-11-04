@@ -35,6 +35,26 @@ class RestTransport;
     const std::vector<uint8_t>& info, const std::vector<uint8_t>& ciphertext,
     const std::vector<uint8_t>& aad);
 
+/// A viewing key exported from the web app (Settings, Encryption). It opens
+/// every record sealed to `key_version` and cannot trade.
+struct ViewingKey {
+    std::array<uint8_t, 32> account{};
+    uint32_t key_version = 0;
+    std::array<uint8_t, 32> private_key{};
+};
+
+/// Parse the `gdxview1...` text: format | account | key_version (u32 BE) | private key.
+/// Throws `std::invalid_argument` if the text is not a GoDark viewing key.
+[[nodiscard]] GODARK_API ViewingKey parse_viewing_key(std::string_view text);
+
+/// Plaintext inside one `SealedRecord` envelope, opened with the viewing private key.
+[[nodiscard]] GODARK_API std::vector<uint8_t> open_sealed_record(
+    const std::vector<uint8_t>& envelope, const std::array<uint8_t, 32>& private_key);
+
+/// Open one order history envelope. `order_status` is the terminal status.
+[[nodiscard]] GODARK_API PrivateOrder open_order_history(
+    const std::vector<uint8_t>& envelope, const std::array<uint8_t, 32>& private_key);
+
 /// REST-only trading client (AES-GCM encrypted orders via `/api/v1/*`).
 /// Orders are encrypted and decrypted locally; the edge forwards ciphertext only.
 class GODARK_API GodarkRestClient {
@@ -141,7 +161,8 @@ public:
     nlohmann::json get_volume();
 
     /// Signed `GET /api/v1/history/records`. `records` are base64 sealed envelopes.
-    /// Connect is not required. Open a content key with `godark::open_base`.
+    /// Connect is not required. Open each record with `godark::open_order_history`
+    /// and the key from `godark::parse_viewing_key`.
     nlohmann::json get_history_records(const std::string& kind = "order",
                                        std::optional<int> limit = std::nullopt,
                                        const std::optional<std::string>& cursor = std::nullopt);

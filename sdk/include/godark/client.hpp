@@ -29,7 +29,7 @@ inline constexpr const char* kDefaultDevnetEdgeBaseUrl = "wss://api.devnet.godar
 /// Sequencer HPKE static public key for public testnet (64 hex).
 /// This is a public pin, not a user secret.
 inline constexpr const char* kTestnetHpkeStaticPublicKeyHex =
-    "a9fdd7f26c0de36d82811e9fe1df2509960cd5b25eef037355e209b9222bea7d";
+    "ebd6646795900d8db2fe30a8f990476aef82a0967b312e556f79e955bc778f20";
 
 /// Sequencer HPKE static public key for public Devnet (64 hex).
 /// This is a public pin, not a user secret.

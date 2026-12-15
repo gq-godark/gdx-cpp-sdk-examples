@@ -45,7 +45,7 @@ int main() {
         config.api_key_id = key_id_env;
         config.private_key = secret_env;
     }
-    config.environment = godark::Environment::Testnet;
+    config.environment = godark::Environment::Devnet;
     if (std::string account =
             godark_examples::env_first({"GODARK_ACCOUNT", "GDX_ACCOUNT"});
         !account.empty()) {

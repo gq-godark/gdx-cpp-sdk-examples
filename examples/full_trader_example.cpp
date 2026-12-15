@@ -55,7 +55,7 @@ int main() {
         cfg.api_key_id = godark_examples::env_first({"GODARK_API_KEY_ID", "GDX_API_KEY_ID"});
         cfg.private_key = godark_examples::private_key_env();
     }
-    cfg.environment = godark::Environment::Testnet;
+    cfg.environment = godark::Environment::Devnet;
     if (std::string edge = godark_examples::resolve_edge_url(); !edge.empty()) {
         cfg.base_url = std::move(edge);
     }

@@ -51,7 +51,7 @@ inline std::string websocket_edge_url(std::string edge) {
     return edge;
 }
 
-/// GODARK_REST_URL / GDX_REST_URL, otherwise the HTTP origin of the edge URL.
+/// GODARK_REST_URL / GDX_REST_URL, otherwise the HTTP origin of the edge URL, else Devnet.
 inline std::string resolve_rest_base() {
     if (std::string rest = env_first({"GODARK_REST_URL", "GDX_REST_URL"}); !rest.empty()) {
         return rest;
@@ -59,11 +59,13 @@ inline std::string resolve_rest_base() {
     if (std::string edge = env_first({"GODARK_EDGE_URL", "GDX_EDGE_URL"}); !edge.empty()) {
         return rest_base_from_edge(std::move(edge));
     }
-    return {};
+    return "https://api.devnet.godark-dex.com";
 }
 
 inline std::string resolve_edge_url() {
-    return websocket_edge_url(env_first({"GODARK_EDGE_URL", "GDX_EDGE_URL"}));
+    std::string edge = env_first({"GODARK_EDGE_URL", "GDX_EDGE_URL"});
+    if (edge.empty()) return "wss://api.devnet.godark-dex.com";
+    return websocket_edge_url(std::move(edge));
 }
 
 /// Ed25519 PKCS#8 PEM, or a path to it.
@@ -95,6 +97,22 @@ inline void apply_keypair(godark::GodarkRestClient::Config& cfg) {
         const std::string rest = cfg.rest_base_url.value_or("");
         if (rest.find("127.0.0.1") != std::string::npos || rest.find("localhost") != std::string::npos) {
             cfg.account = kLocalAccount;
+        } else if (cfg.api_key_id && !cfg.api_key_id->empty()
+                   && cfg.private_key && !cfg.private_key->empty()) {
+            godark::ClientConfig ws_cfg;
+            ws_cfg.environment = godark::Environment::Devnet;
+            ws_cfg.api_key_id = *cfg.api_key_id;
+            ws_cfg.private_key = *cfg.private_key;
+            ws_cfg.base_url = websocket_edge_url(rest.empty() ? resolve_rest_base() : rest);
+            if (cfg.hpke_static_public_key_hex && !cfg.hpke_static_public_key_hex->empty()) {
+                ws_cfg.hpke_static_public_key_hex = *cfg.hpke_static_public_key_hex;
+            }
+            godark::GodarkClient ws{ws_cfg};
+            ws.connect();
+            if (auto acct = ws.account()) {
+                cfg.account = *acct;
+            }
+            ws.disconnect();
         }
     }
 }

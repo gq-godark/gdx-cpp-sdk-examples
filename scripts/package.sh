@@ -308,11 +308,7 @@ cp "$REPO_ROOT/bundle/SDK_REFERENCE.md"  "$DEST/SDK_REFERENCE.md"
 
 # Examples.
 cp "$REPO_ROOT/examples/CMakeLists.txt"           "$DEST/examples/"
-cp "$REPO_ROOT/examples/quickstart.cpp"           "$DEST/examples/"
-cp "$REPO_ROOT/examples/full_trader_example.cpp"  "$DEST/examples/"
-cp "$REPO_ROOT/examples/full_trader_rest.cpp"     "$DEST/examples/"
-cp "$REPO_ROOT/examples/rest_client_example.cpp"  "$DEST/examples/"
-cp "$REPO_ROOT/examples/dotenv.hpp"               "$DEST/examples/"
+cp "$REPO_ROOT"/examples/*.cpp "$REPO_ROOT"/examples/*.hpp "$DEST/examples/"
 
 # The SDK ships from the freshly built upstream install, NEVER from the
 # vendored sdk/ tree. This is what enforces the artifact contract: a local

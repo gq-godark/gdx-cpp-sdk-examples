@@ -2,12 +2,12 @@
 
 This is the comprehensive reference for maintainers and developers working
 *inside* this repository (writing or modifying examples, reviewing the
-vendored `sdk/`, refreshing pins, etc.).
+bundled `sdk/`, refreshing pins, etc.).
 
 A trimmed, recipient-facing copy is maintained at
 [`bundle/SDK_REFERENCE.md`](bundle/SDK_REFERENCE.md) and is the one copied
 into the root of released ZIP bundles as `SDK_REFERENCE.md`. The bundle
-version intentionally omits sections that recipients don't need (vendored
+version intentionally omits sections that recipients don't need (bundled
 layout / pin discipline, refresh workflow, sourcing-from-git instructions,
 ABI ownership notes).
 
@@ -95,7 +95,7 @@ client.on_error = [](const godark::Error& e) {
 
 ## Adding `godark` to your project
 
-In this repository, the example targets depend on the vendored static
+In this repository, the example targets depend on the bundled static
 library installed under `sdk/`. The recipe is two lines of CMake:
 
 ```cmake
@@ -115,20 +115,8 @@ them.
 
 To consume the SDK from your own project outside this repo, either:
 
-1. Copy the vendored `sdk/` directory and depend on it via
-   `CMAKE_PREFIX_PATH` (the same way this repo does), or
-2. Build it from the upstream source pinned in
-   [`sdk/UPSTREAM_REF`](sdk/UPSTREAM_REF):
-
-   ```bash
-   git clone --recurse-submodules https://github.com/gq-godark/gdx-cpp-sdk.git
-   cd gdx-cpp-sdk
-   git checkout <sha from sdk/UPSTREAM_REF>
-   git submodule update --init --recursive
-   cmake -S . -B build --preset release
-   cmake --build build
-   cmake --install build --prefix /your/install/prefix
-   ```
+1. Copy the bundled `sdk/` directory and depend on it via
+   `CMAKE_PREFIX_PATH` (the same way this repo does).
 
    Then point `CMAKE_PREFIX_PATH` at `/your/install/prefix`.
 
@@ -365,14 +353,13 @@ target_link_libraries(my_bot PRIVATE godark::godark)
 #include <godark/godark.hpp>
 ```
 
-## Vendored layout (`sdk/`)
+## bundled layout (`sdk/`)
 
-The `godark` SDK is vendored as a prebuilt static library plus public
+The `godark` SDK is bundled as a prebuilt static library plus public
 headers and CMake package config under `sdk/`:
 
 ```text
 sdk/
-├── UPSTREAM_REF                 # exact upstream commit SHA the install was cut from
 ├── include/
 │   └── godark/                  # public headers (client.hpp, types.hpp, enums.hpp, …)
 └── lib/
@@ -391,86 +378,3 @@ against the prebuilt archive.
 The `vcpkg.json` and top-level `CMakeLists.txt` at the repo root drive the
 example build only; they don't rebuild `sdk/`.
 
-## Refreshing the vendored SDK
-
-Maintainers refresh `sdk/` from a sibling `gdx-cpp-sdk` checkout:
-
-```bash
-./scripts/refresh_sdk.sh /path/to/gdx-cpp-sdk
-```
-
-The script:
-
-1. Refuses to run if the upstream worktree is dirty (so the recorded SHA
-   matches reality).
-2. Builds the SDK in a temporary directory at the upstream `HEAD`.
-3. Installs into `sdk/` (`include/`, `lib/libgodark.a`, `lib/cmake/godark/`).
-4. Validates the install layout (every expected file present).
-5. Writes the upstream HEAD SHA into `sdk/UPSTREAM_REF`.
-
-After running it, `scripts/package.sh` performs a two-tier parity check
-between the vendored `sdk/` and a fresh build at the pinned SHA:
-
-- **Tier 1 (byte parity)**: `libgodark.a` (the actual archive linker
-  sees) and `include/` (the headers the compiler sees) must match
-  byte-for-byte. Any drift here means the vendored copy could ship a
-  different ABI or API than the recorded pin.
-- **Tier 2 (structural parity)**: `lib/cmake/godark/` files must declare
-  the expected `godark::godark` imported target and reference
-  `libgodark.a`. The exact bytes vary across cmake patch versions
-  without affecting the import contract, so byte differences here are
-  reported as a non-fatal note rather than failing the release.
-
-The release bundle copies `lib/cmake/` from a fresh upstream install
-(not from `sdk/`), so vendored drift in those files cannot reach the
-shipped artifact even if the cmake-version flakiness sneaks past the
-sanity check.
-
-Layer 2 automation (`auto-bump-sdk-pin.yml`) wraps this loop into a
-rolling auto-PR triggered by `gdx-cpp-sdk` pushes to `main`, using the
-same `ubuntu-24.04` runner as `release.yml` so byte parity is
-deterministic across CI runs.
-
-## RestClient
-
-**Header:** `<godark/rest_client.hpp>`
-
-`GodarkRestClient` signs protected REST with Ed25519 (no access token), sends encrypted individual order commands,
-encrypted snapshots, profile/balance reads, and public market-data reads.
-WebSocket remains the primary API and is required for streaming updates and
-the complete market-maker command surface.
-
-`rest_client_example` is read-only: auth plus positions, open orders, account
-collateral, and public funding/OI/volume. It does not call `/auth/me`, leverage,
-or balance. `full_trader_rest` demonstrates encrypted snapshots and one post-only
-REST place / modify / cancel priced from a live mark.
-
-### Available methods
-
-| Category | Methods |
-|---|---|
-| Lifecycle / identity | `connect`, `disconnect`, `is_session_established`, `account` |
-| Individual orders | `place_order`, `modify_order`, `cancel_order`, `cancel_order_by_client_id` |
-| Batches | `mass_quote`, `batch_cancel`, `batch_modify` |
-| Order reads | `get_order`, `get_order_by_client_id`, `await_terminal_status` |
-| Account state | `get_account`, `get_open_orders`, `get_positions`, `update_leverage`; current edge leverage reads are unsupported (`GET /api/v1/leverage` is 405) |
-| Public market data | `get_funding_rates`, `get_open_interest`, `get_volume` |
-
-REST `mass_quote`, `batch_cancel`, and `batch_modify` send the same encrypted batches as the WebSocket client. REST place seals `client_order_id` inside the encrypted body. There is no `_register_coid`.
-
-### Account info
-
-Do **not** send raw WebSocket `account.info` — the edge rejects it as an unknown op.
-
-Use `GodarkRestClient::get_account()` instead:
-
-| Method | Path | `request_type` | Reply |
-|---|---|---|---|
-| `get_account()` | `POST /api/v1/account` | `get_account` | `AccountSummaryUpdate` (`account` identity + optional `summary`; empty means unknown) |
-
-Related snapshot reads:
-
-| Method | Path | `request_type` | Reply |
-|---|---|---|---|
-| `get_open_orders()` | `POST /api/v1/openOrders` | `get_open_orders` | `OpenOrdersSnapshot` |
-| `get_positions()` | `POST /api/v1/positions` | `get_positions` | `PositionsSnapshot` |

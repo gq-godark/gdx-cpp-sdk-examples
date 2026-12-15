@@ -34,7 +34,7 @@ sudo apt-get install -y \
 
 1. Open frontend: `https://app.godark-dex.com`
 2. Create an account using email.
-3. Fund the account using faucet: `https://faucet.godark-dex.com`
+3. Fund the account using faucet: `https://faucet.circle.com (Solana Devnet)`
 4. Go to **Settings -> API Key Management** and create an API key.
 
 ## 3) Configure environment

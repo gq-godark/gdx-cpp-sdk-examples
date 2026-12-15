@@ -1,13 +1,13 @@
 # GoDark C++ SDK Examples
 
-Official GoDark C++ SDK (`godark::GodarkClient` / `godark::GodarkRestClient`) and runnable dark-pool trading examples. The prebuilt `x86_64` Ubuntu 24.04 static library (`sdk/lib/libgodark.a`), public headers (`sdk/include/godark/`), and CMake package config (`sdk/lib/cmake/godark/`) ship directly in this repository — clone this tag and build with CMake directly — either download the self-contained [`godark-cpp-sdk-v0.2.0-testnet.zip`](https://github.com/gq-godark/gdx-cpp-sdk-examples/releases/tag/v0.2.0-testnet) release bundle or clone `-b v0.2.0-testnet` directly.
+Official GoDark C++ SDK (`godark::GodarkClient` / `godark::GodarkRestClient`) and runnable dark-pool trading examples. The prebuilt `x86_64` Ubuntu 24.04 static library (`sdk/lib/libgodark.a`), public headers (`sdk/include/godark/`), and CMake package config (`sdk/lib/cmake/godark/`) ship directly in this repository — either download the self-contained [`godark-cpp-sdk-v0.2.0-testnet.zip`](https://github.com/gq-godark/gdx-cpp-sdk-examples/releases/tag/v0.2.0-testnet) release bundle or clone `-b v0.2.0-testnet` directly.
 
 - **Requirements:** Linux `x86_64` Ubuntu 24.04 (native, Windows WSL2 Ubuntu 24.04, or macOS `linux/amd64` Docker), C++20 (`g++ >= 13`), CMake `>= 3.25`, Ninja, Boost, Protobuf, `nlohmann-json`, and **OpenSSL `>= 3.2`** (`openssl/hpke.h`).
 
 ## Onboarding (TestNet)
 
 1. Open the GoDark TestNet app: `https://app.godark-dex.com`
-2. Sign up, fund your wallet via `https://faucet.godark-dex.com`, and deposit USDC into your **Trading Wallet** (collateral vault).
+2. Sign up, fund your wallet via Circle's faucet at `https://faucet.circle.com` (select **Solana Devnet** for USDC, plus Solana Devnet SOL for network fees), and deposit USDC into your **Trading Balance** (collateral vault).
 3. Go to **Settings → API Key Management → Create API Key** and save:
    - **API Key ID** (`gdk_...`)
    - **Ed25519 Private Key** (`PKCS#8 PEM`, displayed once)
@@ -15,7 +15,7 @@ Official GoDark C++ SDK (`godark::GodarkClient` / `godark::GodarkRestClient`) an
 
 ## Install, build, and run
 
-> **Pre-packaged Release `.zip` option:** Prefer a standalone archive without `git`? Download [`godark-cpp-sdk-v0.2.0-testnet.zip`](https://github.com/gq-godark/gdx-cpp-sdk-examples/releases/tag/v0.2.0-testnet), run `unzip godark-cpp-sdk-v0.2.0-testnet.zip && cd godark-cpp-sdk-v0.2.0-testnet`, copy `.env.example` to `.env` (`examples/.env` if running Gradle inside `examples/`), and run `cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DOPENSSL_ROOT_DIR=/usr/local/openssl-3.3 && cmake --build build -j`.
+> **Pre-packaged Release `.zip` option:** Prefer a standalone archive without `git`? Download [`godark-cpp-sdk-v0.2.0-testnet.zip`](https://github.com/gq-godark/gdx-cpp-sdk-examples/releases/tag/v0.2.0-testnet), run `unzip godark-cpp-sdk-v0.2.0-testnet.zip && cd godark-cpp-sdk-v0.2.0-testnet`, copy `.env.example` to `.env`, and run `cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DOPENSSL_ROOT_DIR=/usr/local/openssl-3.3 && cmake --build build -j`.
 
 > **OpenSSL ≥ 3.2 requirement:** Encrypted HPKE sessions require `openssl/hpke.h` (`OSSL_HPKE_*`), introduced in OpenSSL 3.2. Because Ubuntu 24.04's default `libssl-dev` ships OpenSSL 3.0.13, install OpenSSL 3.3 once into `/usr/local/openssl-3.3` (or point `CMAKE_TOOLCHAIN_FILE` at `vcpkg` using the bundled `vcpkg.json`).
 

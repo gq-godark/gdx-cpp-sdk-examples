@@ -121,7 +121,7 @@ To consume the SDK from your own project outside this repo, either:
    [`sdk/UPSTREAM_REF`](sdk/UPSTREAM_REF):
 
    ```bash
-   git clone --recurse-submodules https://gitlab.prod-env.goquant.io/godark/gdx-cpp-sdk.git
+   git clone --recurse-submodules https://github.com/gq-godark/gdx-cpp-sdk.git
    cd gdx-cpp-sdk
    git checkout <sha from sdk/UPSTREAM_REF>
    git submodule update --init --recursive

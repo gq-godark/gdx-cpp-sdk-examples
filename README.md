@@ -1,6 +1,6 @@
 # GoDark C++ SDK Examples
 
-Official GoDark C++ SDK (`godark::GodarkClient` / `godark::GodarkRestClient`) and runnable dark-pool trading examples. The prebuilt `x86_64` Ubuntu 24.04 static library (`sdk/lib/libgodark.a`), public headers (`sdk/include/godark/`), and CMake package config (`sdk/lib/cmake/godark/`) ship directly in this repository — clone this tag and build with CMake directly (do not download older unpinned archive builds from Releases).
+Official GoDark C++ SDK (`godark::GodarkClient` / `godark::GodarkRestClient`) and runnable dark-pool trading examples. The prebuilt `x86_64` Ubuntu 24.04 static library (`sdk/lib/libgodark.a`), public headers (`sdk/include/godark/`), and CMake package config (`sdk/lib/cmake/godark/`) ship directly in this repository — clone this tag and build with CMake directly — either download the self-contained [`godark-cpp-sdk-v0.2.0-testnet.zip`](https://github.com/gq-godark/gdx-cpp-sdk-examples/releases/tag/v0.2.0-testnet) release bundle or clone `-b v0.2.0-testnet` directly.
 
 - **Requirements:** Linux `x86_64` Ubuntu 24.04 (native, Windows WSL2 Ubuntu 24.04, or macOS `linux/amd64` Docker), C++20 (`g++ >= 13`), CMake `>= 3.25`, Ninja, Boost, Protobuf, `nlohmann-json`, and **OpenSSL `>= 3.2`** (`openssl/hpke.h`).
 
@@ -14,6 +14,8 @@ Official GoDark C++ SDK (`godark::GodarkClient` / `godark::GodarkRestClient`) an
 4. Copy `.env.example` to `.env` and set `GODARK_API_KEY_ID` and `GODARK_PRIVATE_KEY_PATH` (or single-line `GODARK_PRIVATE_KEY`). `GODARK_EDGE_URL`, `GODARK_REST_URL`, and `GDX_HPKE_STATIC_PUBLIC_KEY` are already pre-configured for TestNet on `v0.2.0-testnet` (for DevNet `https://app.devnet.godark-dex.com`, clone `-b v0.2.0-devnet` instead).
 
 ## Install, build, and run
+
+> **Pre-packaged Release `.zip` option:** Prefer a standalone archive without `git`? Download [`godark-cpp-sdk-v0.2.0-testnet.zip`](https://github.com/gq-godark/gdx-cpp-sdk-examples/releases/tag/v0.2.0-testnet), run `unzip godark-cpp-sdk-v0.2.0-testnet.zip && cd godark-cpp-sdk-v0.2.0-testnet`, copy `.env.example` to `.env` (`examples/.env` if running Gradle inside `examples/`), and run `cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DOPENSSL_ROOT_DIR=/usr/local/openssl-3.3 && cmake --build build -j`.
 
 > **OpenSSL ≥ 3.2 requirement:** Encrypted HPKE sessions require `openssl/hpke.h` (`OSSL_HPKE_*`), introduced in OpenSSL 3.2. Because Ubuntu 24.04's default `libssl-dev` ships OpenSSL 3.0.13, install OpenSSL 3.3 once into `/usr/local/openssl-3.3` (or point `CMAKE_TOOLCHAIN_FILE` at `vcpkg` using the bundled `vcpkg.json`).
 
@@ -101,5 +103,13 @@ docker run --rm -it --platform linux/amd64 -v "$PWD":/work -w /work godark-cpp-u
 | `./build/examples/full_trader_example` | `examples/full_trader_example.cpp` | Callbacks, post-only place / modify / cancel, mass quote / batch cancel |
 | `./build/examples/rest_client_example` | `examples/rest_client_example.cpp` | Ed25519-signed REST, encrypted account / position / open-order snapshots, public market reads |
 | `./build/examples/full_trader_rest` | `examples/full_trader_rest.cpp` | One-shot HPKE REST snapshots and post-only place / modify / cancel |
+
+## Bulk / Mass Quoting & Batch Orders
+
+Both the WebSocket client and REST client natively support market-maker bulk operations (demonstrated in `full_trader_example` and `full_trader_rest`):
+
+- **Mass Quote (`mass_quote` / `massQuote` / `MassQuote`):** Submit **1–20** two-sided `LIMIT` (`GTC` / `GTD`) legs on one symbol in a single encrypted batch; pass `cancel_order_id` (`cancelOrderId` / `CancelOrderID`) per leg on refresh ticks for atomic cancel-replace.
+- **Batch Modify (`batch_modify` / `batchModify` / `BatchModify`):** Post-only bulk amend of **1–20** resting orders (quantity-only decreases preserve FIFO queue priority).
+- **Batch Cancel (`batch_cancel` / `batchCancel` / `BatchCancel`) & Cancel All (`cancel_all_orders` / `cancelAllOrders` / `CancelAllOrders`):** Cancel **1–20** resting order IDs in one batch, or pull all resting orders for a symbol / account over WebSocket.
 
 All prices and sizes on the trading API are **decimal strings** (`"0.001"`, `"67500.5"`). In the bundled examples, `GODARK_ACCOUNT` is resolved automatically via WebSocket login if omitted in `.env`. See [`SDK_REFERENCE.md`](./SDK_REFERENCE.md) for the full client reference.

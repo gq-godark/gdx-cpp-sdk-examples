@@ -1,218 +1,117 @@
-# GoDark C++ Examples (Darkpool MM distribution)
+# GoDark C++ SDK Examples
 
-> **Latest Releases (`2026-12-15` — `v0.2.0-devnet` & `v0.2.0-testnet`):** For **GoDark DevNet** (`https://app.devnet.godark-dex.com`), clone `-b v0.2.0-devnet` or download the standalone `.zip` from [`v0.2.0-devnet`](https://github.com/gq-godark/gdx-cpp-sdk-examples/releases/tag/v0.2.0-devnet). For **GoDark TestNet** (`https://app.godark-dex.com`), clone `-b v0.2.0-testnet` or download from [`v0.2.0-testnet`](https://github.com/gq-godark/gdx-cpp-sdk-examples/releases/tag/v0.2.0-testnet). See [`CHANGELOG.md`](./CHANGELOG.md) for release notes.
+> **Latest Releases (`v0.2.0-devnet` & `v0.2.0-testnet` — 2026-12-15):** `main` tracks upcoming `0.3.0` staging. To integrate against live GoDark environments today, clone `-b v0.2.0-devnet` (DevNet) or `-b v0.2.0-testnet` (TestNet), or download the pre-packaged `.zip` bundles from [**GitHub Releases**](https://github.com/gq-godark/gdx-cpp-sdk-examples/releases). See [`CHANGELOG.md`](./CHANGELOG.md) for release notes and DevNet reset policy.
 
-This repository is a market-maker-facing distribution for GoDark's C++ SDK.
-It includes:
+Official GoDark C++ SDK (`godark::GodarkClient` / `godark::GodarkRestClient`) and runnable dark-pool trading examples. The prebuilt `x86_64` Ubuntu 24.04 static library (`sdk/lib/libgodark.a`), public headers (`sdk/include/godark/`), and CMake package config (`sdk/lib/cmake/godark/`) ship directly in this repository — either download the self-contained [`godark-cpp-sdk-v0.2.0-testnet.zip`](https://github.com/gq-godark/gdx-cpp-sdk-examples/releases/tag/v0.2.0-testnet) release bundle or clone `-b v0.2.0-testnet` directly.
 
-- a vendored **prebuilt static library** (`sdk/lib/libgodark.a`) plus public headers and CMake package config under `sdk/include/godark/` and `sdk/lib/cmake/godark/` — **no private package registry required**; the bundle ships everything a consumer needs to `find_package(godark)` and link
-- minimal darkpool trading examples (post-only **limit** orders priced from a live mark)
-- a simple **`.env`** workflow (no shell `export` required)
+- **Requirements:** Linux `x86_64` Ubuntu 24.04 (native, Windows WSL2 Ubuntu 24.04, or macOS `linux/amd64` Docker), C++20 (`g++ >= 13`), CMake `>= 3.25`, Ninja, Boost, Protobuf, `nlohmann-json`, and **OpenSSL `>= 3.2`** (`openssl/hpke.h`).
 
-The vendored `sdk/` is rebuilt and parity-checked against upstream
-[`gq-godark/gdx-cpp-sdk`](https://github.com/gq-godark/gdx-cpp-sdk) on every CI
-run; the exact upstream commit is recorded in `sdk/UPSTREAM_REF`. System deps
-(`boost`, `openssl`, `protobuf`, `nlohmann-json`) install from apt or vcpkg as
-usual — only the `godark` SDK itself comes entirely from this repo.
+## Onboarding (TestNet)
 
-## Prerequisites
+1. Open the GoDark TestNet app: `https://app.godark-dex.com`
+2. Sign up, fund your wallet via Circle's faucet at `https://faucet.circle.com` (select **Solana Devnet** for USDC, plus Solana Devnet SOL for network fees), and deposit USDC into your **Trading Balance** (collateral vault).
+3. Go to **Settings → API Key Management → Create API Key** and save:
+   - **API Key ID** (`gdk_...`)
+   - **Ed25519 Private Key** (`PKCS#8 PEM`, displayed once)
+4. Copy `.env.example` to `.env` and set `GODARK_API_KEY_ID` and `GODARK_PRIVATE_KEY_PATH` (or single-line `GODARK_PRIVATE_KEY`). `GODARK_EDGE_URL`, `GODARK_REST_URL`, and `GDX_HPKE_STATIC_PUBLIC_KEY` are already pre-configured for TestNet on `v0.2.0-testnet` (for DevNet `https://app.devnet.godark-dex.com`, clone `-b v0.2.0-devnet` instead).
 
-| Item | Requirement |
-|------|-------------|
-| OS | Linux x86_64 (matches published ZIPs; macOS / Windows untested) |
-| Compiler | C++20 toolchain, **GCC ≥ 13** recommended |
-| Build tools | **CMake ≥ 3.25**, Ninja (or another CMake generator) |
-| System libs | Boost (Beast / Asio / System), OpenSSL **3.2+ with `openssl/hpke.h`** (`OSSL_HPKE_*`), Protobuf, nlohmann-json |
+## Install, build, and run
 
-Install dependencies on Debian / Ubuntu:
+> **Pre-packaged Release `.zip` option:** Prefer a standalone archive without `git`? Download [`godark-cpp-sdk-v0.2.0-testnet.zip`](https://github.com/gq-godark/gdx-cpp-sdk-examples/releases/tag/v0.2.0-testnet), run `unzip godark-cpp-sdk-v0.2.0-testnet.zip && cd godark-cpp-sdk-v0.2.0-testnet`, copy `.env.example` to `.env`, and run `cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DOPENSSL_ROOT_DIR=/usr/local/openssl-3.3 && cmake --build build -j`.
+
+> **OpenSSL ≥ 3.2 requirement:** Encrypted HPKE sessions require `openssl/hpke.h` (`OSSL_HPKE_*`), introduced in OpenSSL 3.2. Because Ubuntu 24.04's default `libssl-dev` ships OpenSSL 3.0.13, install OpenSSL 3.3 once into `/usr/local/openssl-3.3` (or point `CMAKE_TOOLCHAIN_FILE` at `vcpkg` using the bundled `vcpkg.json`).
+
+### Linux (`x86_64`, Ubuntu 24.04)
 
 ```bash
+# 1. System toolchain + libraries (one-time)
 sudo apt-get update
 sudo apt-get install -y \
-    cmake ninja-build \
-    libboost-dev libboost-system-dev libssl-dev \
-    libprotobuf-dev protobuf-compiler nlohmann-json3-dev
-```
+    git perl build-essential cmake ninja-build curl ca-certificates \
+    libboost-dev libboost-system-dev \
+    libprotobuf-dev protobuf-compiler nlohmann-json3-dev zlib1g-dev
 
-Prefer [vcpkg](https://vcpkg.io/)? The bundled `vcpkg.json` already lists the
-required ports (`boost-system`, `boost-beast`, `boost-asio`, `boost-url`,
-`openssl`, `protobuf`, `nlohmann-json`); set `CMAKE_TOOLCHAIN_FILE` to your
-vcpkg toolchain and CMake will pick them up.
+# 2. Build OpenSSL 3.3 with HPKE support into /usr/local/openssl-3.3 (one-time)
+if [ ! -f /usr/local/openssl-3.3/include/openssl/hpke.h ]; then
+  curl -sL https://github.com/openssl/openssl/releases/download/openssl-3.3.1/openssl-3.3.1.tar.gz | tar xz
+  (cd openssl-3.3.1 && ./config --prefix=/usr/local/openssl-3.3 --openssldir=/usr/local/openssl-3.3 --libdir=lib shared && make -j"$(nproc)" && sudo make install_sw)
+  rm -rf openssl-3.3.1
+fi
 
-## Testnet onboarding
-
-Before running the examples, complete this setup flow:
-
-1. Open the testnet frontend: `https://app.godark-dex.com`
-2. Create an account using email sign-up.
-3. Fund your testnet account using the faucet: `https://faucet.godark-dex.com`
-4. In the frontend, go to **Settings → API Key Management** and click **Create API Key**.
-5. Use the generated key ID and secret for your local `.env`.
-
-Encrypted trading links `libgodark.a` against **OpenSSL 3.2+** that ships
-`openssl/hpke.h`. Ubuntu’s default `libssl-dev` often does not. Point CMake at
-a build that does, for example
-`cmake -B build -DOPENSSL_ROOT_DIR=$HOME/.local/openssl-3.3`. If link fails on
-undefined `OSSL_HPKE_*`, install that OpenSSL before refreshing `sdk/`.
-
-## Configure credentials
-
-Copy `.env.example` to `.env` and fill in your API credentials:
-
-```bash
-cp .env.example .env
-```
-
-Required keys:
-
-- `GODARK_API_KEY_ID`
-- `GODARK_API_SECRET`
-- `GODARK_PASSPHRASE` — required for API key-pair auth.
-
-Optional:
-
-- `GODARK_EDGE_URL` — override the edge URL (default: public testnet `wss://api.godark-dex.com` via the SDK Testnet environment preset). The SDK derives the REST host from this same URL.
-- `GODARK_ACCOUNT` — canonical Solana account pubkey override for local
-  fixtures; normal authentication returns the account automatically through
-  `client.account()`.
-- `GDX_HPKE_STATIC_PUBLIC_KEY` — sequencer HPKE static public key (64 hex). Required for **localnet/devnet** encrypted trading Aliases: `GDX_HPKE_STATIC_PUBKEY`, `GODARK_HPKE_STATIC_PUBLIC_KEY`, `VITE_GDX_HPKE_STATIC_PUBKEY`.
-- `GODARK_TLS_SKIP_VERIFY` — set to `1` / `true` for dev TLS on `wss://`.
-
-Legacy `GDX_*` names are accepted when the matching `GODARK_*` key is unset.
-
-## Localnet (`gdx up`)
-
-```bash
-GODARK_EDGE_URL=ws://127.0.0.1:13300
-GODARK_API_KEY=test-key-1
-GDX_HPKE_STATIC_PUBLIC_KEY=1d61f116451fdfda1aa4aaf50b7200c3b362d0445bfa2d7ef1f80b3b8881a533
-gdx fund 00000000-0000-4000-8000-000000000001
-```
-
-Copy `VITE_GDX_HPKE_STATIC_PUBKEY` from `gdx-web/.env.localnet` if your pin differs.
-
-## Install
-
-### From a released ZIP (recommended for MMs)
-
-Download the latest `gdx-cpp-sdk-vX.Y.Z-build.N.zip` from the
-[Releases tab](https://github.com/gq-godark/gdx-cpp-sdk-examples/releases) and
-unzip it. The archive already contains a prebuilt `sdk/lib/libgodark.a`, vendored
-headers, the CMake package config, the examples, and `README.md` +
-`SDK_REFERENCE.md` at the archive root.
-
-```bash
-unzip gdx-cpp-sdk-vX.Y.Z-build.N.zip
-cd gdx-cpp-sdk-vX.Y.Z-build.N
-cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build -j
-./build/examples/quickstart
-```
-
-The top-level `CMakeLists.txt` prepends `sdk/` to `CMAKE_PREFIX_PATH` and runs
-`find_package(godark REQUIRED)` so no separate SDK install step is needed.
-
-### From a git clone (development)
-
-```bash
-git clone https://github.com/gq-godark/gdx-cpp-sdk-examples
+# 3. Clone, configure .env, compile all examples, and run
+git clone -b v0.2.0-testnet https://github.com/gq-godark/gdx-cpp-sdk-examples.git
 cd gdx-cpp-sdk-examples
-cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cp .env.example .env
+# Save your Ed25519 private key to ./godark-key.pem (chmod 600 godark-key.pem), then set in .env:
+#   GODARK_API_KEY_ID=gdk_...
+#   GODARK_PRIVATE_KEY_PATH=./godark-key.pem
+
+cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DOPENSSL_ROOT_DIR=/usr/local/openssl-3.3
 cmake --build build -j
+
+export LD_LIBRARY_PATH=/usr/local/openssl-3.3/lib:${LD_LIBRARY_PATH:-}
 ./build/examples/quickstart
+./build/examples/full_trader_example
+./build/examples/rest_client_example
 ```
 
-A preset is also available:
+### Windows (WSL2 — Ubuntu 24.04)
+
+Because `sdk/lib/libgodark.a` is an `x86_64` Linux archive and `examples/dotenv.hpp` uses POSIX headers, install WSL2 Ubuntu 24.04 from PowerShell (reboot if prompted on first WSL install):
+
+```powershell
+wsl --install -d Ubuntu-24.04
+```
+
+Then open the **Ubuntu 24.04** terminal and run the exact Linux commands above.
+
+### macOS (Apple Silicon or Intel via Docker Desktop)
+
+Install [Docker Desktop for Mac](https://www.docker.com/products/docker-desktop/) (`xcode-select --install` provides `git`), build a reusable `x86_64` Ubuntu 24.04 toolchain image once so OpenSSL 3.3 is cached, then compile and run any example:
 
 ```bash
-cmake --preset release
-cmake --build build -j
+git clone -b v0.2.0-testnet https://github.com/gq-godark/gdx-cpp-sdk-examples.git
+cd gdx-cpp-sdk-examples
+cp .env.example .env
+# Save your Ed25519 private key to ./godark-key.pem and set GODARK_API_KEY_ID + GODARK_PRIVATE_KEY_PATH in .env
+
+# 1. One-time toolchain image build:
+docker build --platform linux/amd64 -t godark-cpp-ubuntu24 - <<'EOF'
+FROM ubuntu:24.04
+RUN apt-get update && apt-get install -y \
+      git perl build-essential cmake ninja-build curl ca-certificates \
+      libboost-dev libboost-system-dev libprotobuf-dev protobuf-compiler nlohmann-json3-dev zlib1g-dev && \
+    curl -sL https://github.com/openssl/openssl/releases/download/openssl-3.3.1/openssl-3.3.1.tar.gz | tar xz && \
+    cd openssl-3.3.1 && ./config --prefix=/usr/local/openssl-3.3 --openssldir=/usr/local/openssl-3.3 --libdir=lib shared && \
+    make -j"$(nproc)" && make install_sw && cd / && rm -rf /openssl-3.3.1 /var/lib/apt/lists/*
+ENV LD_LIBRARY_PATH=/usr/local/openssl-3.3/lib
+EOF
+
+# 2. Configure & compile all example binaries into ./build:
+docker run --rm --platform linux/amd64 -v "$PWD":/work -w /work godark-cpp-ubuntu24 \
+  bash -lc 'cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DOPENSSL_ROOT_DIR=/usr/local/openssl-3.3 && cmake --build build -j'
+
+# 3. Run quickstart, full_trader_example, or rest_client_example:
+docker run --rm -it --platform linux/amd64 -v "$PWD":/work -w /work godark-cpp-ubuntu24 ./build/examples/quickstart
+docker run --rm -it --platform linux/amd64 -v "$PWD":/work -w /work godark-cpp-ubuntu24 ./build/examples/full_trader_example
+docker run --rm -it --platform linux/amd64 -v "$PWD":/work -w /work godark-cpp-ubuntu24 ./build/examples/rest_client_example
 ```
-
-## Participant walkthrough
-
-Environment **names** (values stay in `.env`, never in source):
-
-- `GODARK_API_KEY_ID`, `GODARK_API_SECRET`, `GODARK_PASSPHRASE`
-- optional `GODARK_EDGE_URL`, `GODARK_REST_URL`, `GODARK_ACCOUNT`, `GDX_HPKE_STATIC_PUBLIC_KEY`, `GODARK_TLS_SKIP_VERIFY`
-
-**REST auth.** `GodarkRestClient::connect()` posts `api_key_id`, `api_secret`, and `passphrase` to `POST /api/v1/auth/token` and keeps the returned `access_token`. Legacy `GODARK_API_KEY` (local `test-key-*`) is sent as-is.
-
-**WebSocket login.** `GodarkClient::connect()` mints that same REST access token and logs in with it. The socket never carries `key_id:secret:passphrase`.
-
-**Subscribe.** Trading `subscribe` / `unsubscribe` accept `orders`, `positions`, `volume`, `open_interest`, and `funding_rate`. An unknown channel throws immediately (`ConnectionError`) instead of waiting out the command timeout. `/ws/v1` does not serve trades or L2; order book and trades need the gomarket socket (`GODARK_MARKET_DATA_USE_GOMARKET=1` or `GODARK_MARKET_DATA_WS_URL`).
-
-**Place.** Prices and sizes are `std::string` only (`"0.001"`, `"86705.5"`). There are no `double` overloads. The samples send a post-only limit at least 500 away from a live mark, size at most `0.001`, on the 0.5 tick. `slippage_bps` applies only to `MARKET` and `STOP_MARKET`. `PEG` is not post-only. The full WebSocket place also takes `aon`, `min_fill_size` (decimal string), and `expiry_time`.
-
-**Client-order id.** It is registered only after a successful WebSocket place: `POST /api/v1/orders/_register_coid` with the header correlation id. The local map is updated only after HTTP 200. A 400 (or any non-2xx) is returned to the caller and the id is not stored. REST place forwards the id on the body and does **not** register it.
-
-**Read a position.** After `subscribe({"positions"})`, use `on_position_update` / `try_recv_position()`, or `GodarkRestClient::get_positions()`.
-
-**Cancel.** `cancel_order(order_id, symbol)` on either client, or `cancel_all_orders` on the WebSocket client.
 
 ## Examples
 
-| Target | Source | Purpose |
-|--------|--------|---------|
-| `quickstart` | `examples/quickstart.cpp` | Minimal connect → `subscribe({"orders"})` → post-only LIMIT sell at least 500 above the live mark → cancel that order |
-| `full_trader_example` | `examples/full_trader_example.cpp` | Primary WebSocket reference bot with callbacks, post-only place / modify / cancel, mass-quote / batch-cancel of its own orders, session summary |
-| `full_trader_rest` | `examples/full_trader_rest.cpp` | REST auth, snapshots, and one post-only place / modify / cancel priced from the live mark |
-| `rest_client_example` | `examples/rest_client_example.cpp` | Read-only REST: positions, open orders, account collateral, and public funding / open interest / volume |
+| Binary | Source | Purpose |
+| --- | --- | --- |
+| `./build/examples/quickstart` | `examples/quickstart.cpp` | Ed25519-signed WebSocket login → `subscribe({"orders"})` → post-only `LIMIT` sell priced off the live mark → cancel |
+| `./build/examples/full_trader_example` | `examples/full_trader_example.cpp` | Callbacks, post-only place / modify / cancel, mass quote / batch cancel |
+| `./build/examples/rest_client_example` | `examples/rest_client_example.cpp` | Ed25519-signed REST, encrypted account / position / open-order snapshots, public market reads |
+| `./build/examples/full_trader_rest` | `examples/full_trader_rest.cpp` | One-shot HPKE REST snapshots and post-only place / modify / cancel |
 
-Samples place **post-only `LIMIT`** orders only. They read a live mark (open-interest
-notional/size, or a position snapshot that actually carries a mark) and exit
-non-zero without placing if that mark is missing. The SDK also accepts `MARKET`.
-See `bundle/SDK_REFERENCE.md` (shipped at the archive root as `SDK_REFERENCE.md`)
-for the full API.
+## Bulk / Mass Quoting & Batch Orders
 
-## Packaging for market makers
+Both the WebSocket client and REST client natively support market-maker bulk operations (demonstrated in `full_trader_example` and `full_trader_rest`):
 
-Create a clean distributable archive locally:
+- **Mass Quote (`mass_quote` / `massQuote` / `MassQuote`):** Submit **1–20** two-sided `LIMIT` (`GTC` / `GTD`) legs on one symbol in a single encrypted batch; pass `cancel_order_id` (`cancelOrderId` / `CancelOrderID`) per leg on refresh ticks for atomic cancel-replace.
+- **Batch Modify (`batch_modify` / `batchModify` / `BatchModify`):** Post-only bulk amend of **1–20** resting orders (quantity-only decreases preserve FIFO queue priority).
+- **Batch Cancel (`batch_cancel` / `batchCancel` / `BatchCancel`) & Cancel All (`cancel_all_orders` / `cancelAllOrders` / `CancelAllOrders`):** Cancel **1–20** resting order IDs in one batch, or pull all resting orders for a symbol / account over WebSocket.
 
-```bash
-bash scripts/package.sh                        # gdx-cpp-sdk-examples.zip
-bash scripts/package.sh my-release-name        # custom archive name stem
-```
-
-The script builds `libgodark.a` from `gq-godark/gdx-cpp-sdk` at exactly the SHA
-recorded in `sdk/UPSTREAM_REF`, parity-checks it byte-for-byte against the
-vendored `sdk/lib/libgodark.a` (and `diff -r` against the vendored headers /
-CMake config), then stages the bundle and produces a `.zip`. A local edit to
-`sdk/` **cannot** reach the released artifact — the artifact is built from the
-pinned upstream tree.
-
-CI runs the same script on every push to `main` and publishes a tagged GitHub
-Release with the zip attached.
-
-## Layout
-
-| Path | Purpose |
-|------|---------|
-| `sdk/` | Vendored prebuilt SDK: `lib/libgodark.a` + `include/godark/*.hpp` + `lib/cmake/godark/*.cmake` |
-| `sdk/UPSTREAM_REF` | Exact upstream git SHA used to produce `sdk/lib/libgodark.a` |
-| `bundle/` | MM-facing docs (`README.md`, `SDK_REFERENCE.md`) shipped at the archive root |
-| `examples/` | Example sources (`quickstart.cpp`, `full_trader_example.cpp`) + local `dotenv.hpp` helper |
-| `.env.example` | Credential template copied to `.env` |
-| `CMakeLists.txt`, `CMakePresets.json`, `vcpkg.json` | Build glue |
-| `scripts/package.sh` | Maintainer / CI script: build from pin → parity check → zip |
-| `scripts/refresh_sdk.sh` | Maintainer-only: rebuild `sdk/` from a sibling `gdx-cpp-sdk` checkout (never shipped) |
-| `.github/workflows/release.yml` | CI/release pipeline (parity + smoke + tagged GitHub Release) |
-| `CPP_AUTOMATION_PLAN.md` | Internal design doc for the multi-PR automation rollout |
-
-## Refreshing `sdk/` (internal)
-
-From a sibling development checkout of the upstream SDK:
-
-```bash
-git -C /path/to/gdx-cpp-sdk checkout <ref>
-GDX_PROTO_ROOT=/path/to/gdx-proto \
-  bash scripts/refresh_sdk.sh /path/to/gdx-cpp-sdk
-git diff --stat -- sdk/
-git add sdk/ && git commit -m "chore(sdk): bump pin to $(cut -c1-7 sdk/UPSTREAM_REF)"
-```
-
-The refresh script refuses to run against a dirty upstream worktree and builds
-into a temp dir, so the upstream stays clean. The same script is invoked by
-`.github/workflows/auto-bump-sdk-pin.yml` when `gq-godark/gdx-cpp-sdk` fires a
-`gdx-sdk-changed` dispatch — a rolling PR (`auto/bump-sdk-pin`) is opened or
-refreshed automatically, and merging it triggers a new tagged release.
+All prices and sizes on the trading API are **decimal strings** (`"0.001"`, `"67500.5"`). In the bundled examples, `GODARK_ACCOUNT` is resolved automatically via WebSocket login if omitted in `.env`. See [`SDK_REFERENCE.md`](./SDK_REFERENCE.md) for the full client reference.
